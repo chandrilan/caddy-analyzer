@@ -27,12 +27,6 @@ cargo test --locked
 
 The executable is `target/release/caddy-analyze`. Use `caddy-analyze --version` to print its version and `caddy-analyze --help` for all options.
 
-For a standalone build without Cargo:
-
-```sh
-rustc -O --edition 2021 -o caddy-analyze caddy-analyzer.rs
-```
-
 ## Quick start
 
 Start the interactive cockpit:
@@ -95,7 +89,7 @@ Default log directories: `/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log`.
 
 ## Source layout
 
-The executable entry point remains `caddy-analyzer.rs` to preserve the direct-`rustc` build. Independent, reusable subsystems live under `src/`:
+The executable entry point is `src/main.rs`. Independent subsystems live under `src/`:
 
 - `src/json.rs` — bounded JSON parser and JSON value representation.
 - `src/time.rs` — UTC timestamp parsing, conversion, and formatting.
