@@ -11,7 +11,7 @@ default-run = "caddy-analyze"
 
 [[bin]]
 name = "caddy-analyze"
-path = "caddy-analyzer.rs"
+path = "src/main.rs"
 
 [dependencies]
 flate2 = "1.1"
