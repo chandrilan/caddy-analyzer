@@ -44,10 +44,12 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 
 #[path = "src/time.rs"]
 mod time;
-use time::*;
+use time::{civil_from_days, days_from_civil, fmt_ts, fmt_ts_iso, now, parse_iso_ts, parse_since};
 #[path = "src/json.rs"]
 mod json;
-use json::{json_parse, json_parse_diag, Json};
+use json::{json_parse, Json};
+#[cfg(test)]
+use json::json_parse_diag;
 #[path = "src/gzip.rs"]
 mod gzip;
 use gzip::GzDecoder;
