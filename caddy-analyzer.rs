@@ -756,7 +756,10 @@ impl<'a> JParser<'a> {
 fn json_parse_diag(bytes: &[u8]) -> Result<(), usize> {
     let mut p = JParser { b: bytes, i: 0, d: 0 };
     match p.value() {
-        Ok(_) => Ok(()),
+        Ok(_) => {
+            p.ws();
+            if p.i == p.b.len() { Ok(()) } else { Err(p.i) }
+        }
         Err(_) => Err(p.i),
     }
 }
@@ -765,6 +768,9 @@ fn json_parse(bytes: &[u8]) -> Result<Json, ()> {
     let mut p = JParser { b: bytes, i: 0, d: 0 };
     let v = p.value()?;
     p.ws();
+    if p.i != p.b.len() {
+        return Err(());
+    }
     Ok(v)
 }
 
@@ -9017,6 +9023,10 @@ mod tests {
             panic!("UA sollte ein Array sein");
         }
         assert!(json_parse(b"{ kaputt").is_err());
+        assert!(json_parse(b"{} trailing").is_err());
+        assert!(json_parse(b"{}{}").is_err());
+        assert!(json_parse(b"{} \\n \\t").is_ok());
+        assert!(json_parse_diag(b"{} trailing").is_err());
     }
 
     #[test]
