@@ -59,7 +59,7 @@ use terminal::{
     stacked_bar, strip_ansi, Item, Key, Tab, TabsExit, Term,
 };
 
-const VERSION: &str = "6.3";
+const VERSION: &str = "6.3.0";
 const DEFAULT_DIRS: &str = "/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log";
 
 /// Create/truncate an output file with owner-only permissions (0600).
@@ -5184,6 +5184,7 @@ fn print_help() {
         "  -w, --width <spalten>         Dashboard-Breite (80-130, Standard 120 bzw. COLUMNS)"
     );
     println!("  -i, --interactive             Menü erzwingen");
+    println!("  -V, --version                 Versionsnummer anzeigen");
     println!("  -h, --help                    diese Hilfe");
     println!();
     println!("ZUSATZFUNKTIONEN");
@@ -5324,7 +5325,7 @@ fn cli(args: &[String]) -> Result<RunCfg, String> {
                 watchdog_window = v
                     .parse::<f64>()
                     .ok()
-                    .filter(|x| *x > 0.0)
+                    .filter(|x| x.is_finite() && *x > 0.0)
                     .ok_or_else(|| format!("ungültiges Zeitfenster '{}'", v))?;
             }
             "--dirs" => {
@@ -5376,13 +5377,18 @@ fn cli(args: &[String]) -> Result<RunCfg, String> {
         Some(x) => AppSel::Substr(x.to_lowercase()),
     };
 
+    let dirs = dirs.unwrap_or_else(default_dirs);
+    if dirs.is_empty() {
+        return Err("--dirs muss mindestens einen Ordner enthalten".to_string());
+    }
+
     Ok(RunCfg {
         mode: mode.unwrap_or(3),
         filter,
         archives,
         limit: limit.unwrap_or(200),
         width: resolve_width(width),
-        dirs: dirs.unwrap_or_else(default_dirs),
+        dirs,
         access_only: if all_entries {
             false
         } else {
@@ -8711,6 +8717,10 @@ fn run_cfg(cfg: &RunCfg) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "-V" || a == "--version") {
+        println!("caddy-analyze {}", VERSION);
+        return;
+    }
     if args.iter().any(|a| a == "-h" || a == "--help") {
         print_help();
         return;
