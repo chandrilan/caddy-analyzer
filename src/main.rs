@@ -7953,8 +7953,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
         String::new(),
         center("Bitte warten – große Logbestände können einen Moment benötigen.", term.cols),
     ]);
-    let (mut rows, total, audit) = load_log_window(&cfg, &sel);
-    let dropped = total.saturating_sub(rows.len() as u64);
+    let (mut rows, mut total, mut audit) = load_log_window(&cfg, &sel);
     let mut tailers: Vec<Tailer> = Vec::new();
     let mut live = false;
     let mut selected = rows.len().saturating_sub(1);
@@ -7967,17 +7966,18 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
     loop {
         term.resize();
         if live && last_poll.elapsed() >= Duration::from_millis(150) {
-            let was_at_tail = follow_tail;
             for tailer in &mut tailers {
                 for line in tailer.poll() {
                     let mut live_audit = Audit::default();
                     if let Some(mut record) = parse_line(&line, tailer.src, cfg.access_only, &mut live_audit) {
                         record.raw = Some(line.clone());
                         if cfg.filter.matches(&record) {
+                            total = total.saturating_add(1);
                             if rows.len() == LOG_EXPLORER_ROW_CAP { rows.pop_front(); }
                             rows.push_back(record);
                         }
                     }
+                    audit.merge(live_audit);
                 }
             }
             last_poll = Instant::now();
@@ -8013,15 +8013,15 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
         ));
         lines.push(format!("{}{}", fg(C_MUTED), print_header()));
         for (index, record) in matched.iter().enumerate().skip(first).take(body_rows) {
-            let marker = if index == selected { format!(\"{}›{}\", fg(C_ACCENT), rst()) } else { \" \".to_string() };
-            lines.push(format!(\"{}{}\", marker, fmt_row(record, &sel.names)));
+            let marker = if index == selected { format!("{}›{}", fg(C_ACCENT), rst()) } else { \" \".to_string() };
+            lines.push(format!("{}{}", marker, fmt_row(record, &sel.names)));
         }
         while lines.len() < term.rows.saturating_sub(2) { lines.push(String::new()); }
         let footer = if editing_search {
             format!("{}Suche: {}█{}  Enter übernehmen · Esc abbrechen · Backspace löschen", fg(C_WARN), query, rst())
         } else {
             format!(
-                "{} {} {} {} {} {} {}",
+                "{} {} {} {} {} {} {} {}",
                 hint("↑↓", "scrollen"), hint("PgUp/PgDn", "Seite"), hint("/", "suchen"),
                 hint("e", if errors_only { "alle Status" } else { "nur Fehler" }),
                 hint("l", if live { "Live pausieren" } else { "Live starten" }),
