@@ -93,10 +93,20 @@ The executable entry point is `src/main.rs`. Independent subsystems live under `
 
 - `src/json.rs` — strict JSON parsing through `serde_json`, adapted to the analyzer's compact value model.
 - `src/time.rs` — UTC timestamp parsing, conversion, and formatting.
+- `src/files.rs` — owner-only and atomic writes for sensitive reports and local state.
 - `src/gzip.rs` — streaming, checksum-validating multi-member gzip decoder through `flate2`.
 - `src/terminal.rs` — terminal input, rendering primitives, and reusable interactive widgets.
 
 `src/main.rs` composes the application pipeline, Caddy record model, aggregation, forensic analysis, exports, CLI, and screens. JSON, gzip, time, and terminal primitives are isolated behind small module interfaces. The remaining analysis pipeline is intentionally kept cohesive until its data contracts can be extracted without creating unnecessary indirection.
+
+## Releases
+
+Pushing a version tag (for example, `v6.3.0`) builds release binaries for Linux and macOS and publishes compressed archives with SHA-256 checksums in GitHub Releases.
+
+```sh
+git tag v6.3.0
+git push origin v6.3.0
+```
 
 ## Privacy and operational safety
 
