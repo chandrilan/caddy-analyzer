@@ -7861,8 +7861,6 @@ fn show_cli_help(term: &mut Term) {
     message_box(term, "Kommandozeile", &rows);
 }
 
-/// Hauptschleife des Cockpits. Rückgabe: false, wenn kein interaktives Terminal verfügbar ist.
-
 const LOG_EXPLORER_ROW_CAP: usize = 20_000;
 const LOG_EXPLORER_RAW_CAP_BYTES: usize = 32 * 1024 * 1024;
 const WORKER_CHANNEL_CAP: usize = 512;
@@ -8350,6 +8348,8 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
         }
     }
 }
+
+/// Hauptschleife des Cockpits. Rückgabe: false, wenn kein interaktives Terminal verfügbar ist.
 
 fn cockpit(groups: &[Group], dirs: &[String]) -> bool {
     let mut term = match Term::enter() {
