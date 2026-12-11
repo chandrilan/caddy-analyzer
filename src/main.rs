@@ -2309,14 +2309,16 @@ fn print_header() -> String {
 
 fn fmt_row(r: &Rec, srcs: &[String]) -> String {
     let name = srcs.get(r.src as usize).map(|s| s.as_str()).unwrap_or("?");
+    let status_label = if r.status == 0 { "LOG".to_string() } else { r.status.to_string() };
+    let status_tint = if r.status == 0 { fg(C_MUTED) } else { status_color(r.status) };
     format!(
         "{:<20} {}{:<22}{} {}{:<7}{} {:<8} {:<12} {:<39} {:<50} {}",
         fmt_ts_iso(r.ts),
         fg(C_PURPLE),
         cut(disp(name), 22),
         rst(),
-        status_color(r.status),
-        r.status,
+        status_tint,
+        status_label,
         rst(),
         r.method,
         cut(&r.user, 12),
@@ -8006,7 +8008,7 @@ fn load_log_window(cfg: &RunCfg, sel: &Selection) -> (VecDeque<Rec>, u64, Audit)
 fn log_record_matches(record: &Rec, query: &str, errors_only: bool) -> bool {
     if errors_only
         && record.status < 400
-        && !matches!(record.method.as_str(), "ERROR" | "FATAL" | "PANIC")
+        && !matches!(record.method.as_str(), "WARN" | "WARNING" | "ERROR" | "FATAL" | "PANIC")
     {
         return false;
     }
@@ -8202,12 +8204,12 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
             rst()
         ));
         let filter_label = if errors_only {
-            "Filter: HTTP-Fehler ≥ 400 / Log-Level ERROR"
+            "Filter: HTTP-Fehler / Log-Level WARN+"
         } else {
             "Filter: alle Statuscodes"
         };
         lines.push(format!(
-            "{}{}{} · JSON-Fehler {} · ohne Request {}{}",
+            "{}{}{} · JSON-Fehler {} · Nicht-Request-Ereignisse {}{}",
             fg(C_MUTED),
             filter_label,
             if query.is_empty() {
