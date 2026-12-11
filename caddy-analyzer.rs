@@ -419,10 +419,7 @@ fn dav_user(uri: &str) -> Option<String> {
     for &sec in DAV_SECTIONS.iter() {
         if let Some(after) = rest.strip_prefix(sec) {
             if let Some(seg_start) = after.strip_prefix('/') {
-                let seg: &str = seg_start
-                    .split(['/', '?', '#'])
-                    .next()
-                    .unwrap_or("");
+                let seg: &str = seg_start.split(['/', '?', '#']).next().unwrap_or("");
                 if !seg.is_empty() {
                     return Some(unquote(seg));
                 }
