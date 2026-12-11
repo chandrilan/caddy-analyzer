@@ -36,7 +36,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, BufWriter, IsTerminal, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::sync::mpsc;
 use std::sync::OnceLock;
 use std::thread;
@@ -51,6 +51,53 @@ use json::{json_parse, json_parse_diag, Json};
 
 const VERSION: &str = "6.3";
 const DEFAULT_DIRS: &str = "/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log";
+
+
+/// Create/truncate an output file with owner-only permissions (0600).
+/// Log exports and reputation data can contain client IPs, paths and usernames.
+fn create_private_file(path: &str) -> io::Result<File> {
+    let file = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?;
+    file.set_permissions(fs::Permissions::from_mode(0o600))?;
+    Ok(file)
+}
+
+/// Atomically replace a sensitive output file with a new owner-only file.
+fn write_private_file(path: &str, contents: &[u8]) -> io::Result<()> {
+    let target = PathBuf::from(path);
+    if let Some(parent) = target.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)?;
+        }
+    }
+    let name = target.file_name().and_then(|n| n.to_str()).unwrap_or("output");
+    let nonce = std::time::SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let temporary = target.with_file_name(format!(".{}.{}.{}.tmp", name, std::process::id(), nonce));
+
+    let result = (|| {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&temporary)?;
+        file.write_all(contents)?;
+        file.sync_all()?;
+        fs::rename(&temporary, &target)?;
+        Ok(())
+    })();
+
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
 
 // ---------------------------------------------------------------------------
 // Farben / Zeichen
@@ -3166,7 +3213,7 @@ impl ExportWriters {
     fn open(csv_path: &Option<String>, json_path: &Option<String>) -> io::Result<ExportWriters> {
         let csv = match csv_path {
             Some(p) => {
-                let mut f = BufWriter::new(File::create(p)?);
+                let mut f = BufWriter::new(create_private_file(p)?);
                 writeln!(
                     f,
                     "ts,dienst,status,method,user,ip,uri,size,bytes_in,duration_ms,user_agent"
@@ -3176,7 +3223,7 @@ impl ExportWriters {
             None => None,
         };
         let json = match json_path {
-            Some(p) => Some(BufWriter::new(File::create(p)?)),
+            Some(p) => Some(BufWriter::new(create_private_file(p)?)),
             None => None,
         };
         Ok(ExportWriters { csv, json })
@@ -3346,7 +3393,7 @@ impl ThreatDb {
                 let _ = fs::create_dir_all(parent);
             }
         }
-        fs::write(&self.path, out)
+        write_private_file(&self.path, out.as_bytes())
     }
 
     /// Neu seit dem letzten Lauf: Eintraege, die vorher noch nicht in der
@@ -3438,7 +3485,7 @@ fn write_blocklist(path: &str, scored: &[(String, u64)], min_score: u64, source:
             let _ = fs::create_dir_all(parent);
         }
     }
-    fs::write(path, out)?;
+    write_private_file(path, out.as_bytes())?;
     Ok(n)
 }
 
@@ -4394,7 +4441,7 @@ fn write_html_report(
         html_esc(VERSION), fmt_int(read_lines), elapsed, html_esc(&fmt_ts(now(), false))
     ));
     h.push_str("</main></body></html>\n");
-    std::fs::write(path, h)
+    write_private_file(path, h.as_bytes())
 }
 
 struct RunCfg {
@@ -6313,7 +6360,7 @@ fn finish_selftest(lines: &[String]) {
     let text = scrub_ips(&lines.join("\n"));
     println!("{}", text);
     let path = "caddy-selftest-report.txt";
-    match fs::write(path, format!("{}\n", text)) {
+    match write_private_file(path, format!("{}\n", text).as_bytes()) {
         Ok(()) => eprintln!("\nBericht zusätzlich gespeichert: {} (enthält keine Logdaten)", path),
         Err(e) => eprintln!("\nBericht konnte nicht gespeichert werden: {}", e),
     }
@@ -8833,6 +8880,20 @@ mod tests {
         assert_eq!(classify_client("node"), "Skripte / Tools");
         assert_eq!(classify_client("Mozilla/5.0 (X11; Linux) Firefox/130"), "Browser");
         assert_eq!(classify_client("völlig-unbekannt/1.0"), "Sonstige");
+    }
+
+
+    #[test]
+    fn sensitive_outputs_are_owner_only_and_atomic() {
+        let dir = std::env::temp_dir().join(format!("caddy-analyzer-private-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sensitive.json");
+        let path_s = path.to_string_lossy().to_string();
+        write_private_file(&path_s, b"{\"ok\":true}\n").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"{\"ok\":true}\n");
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
