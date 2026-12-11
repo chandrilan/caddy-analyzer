@@ -3,8 +3,9 @@ name = "caddy-analyzer"
 version = "6.3.0"
 edition = "2021"
 rust-version = "1.70"
-description = "Fast, dependency-free Caddy JSON access-log analyzer with an interactive TUI and CLI"
+description = "Fast Caddy JSON access-log analyzer with an interactive terminal UI and CLI"
 readme = "README.md"
+license = "GPL-3.0-only"
 publish = false
 default-run = "caddy-analyze"
 
