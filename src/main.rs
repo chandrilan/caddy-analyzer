@@ -8238,6 +8238,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn cli_rejects_non_finite_watchdog_window() {
