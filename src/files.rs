@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 //! Private, atomic output-file helpers for sensitive log-derived data.
 use std::fs::{self, File};
 use std::io::{self, Write};
