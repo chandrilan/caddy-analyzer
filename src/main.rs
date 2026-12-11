@@ -490,6 +490,52 @@ fn parse_line(line: &str, src: u16, access_only: bool, audit: &mut Audit) -> Opt
     })
 }
 
+
+fn parse_non_request_line(line: &str, src: u16) -> Option<Rec> {
+    let value = json_parse(line.as_bytes()).ok()?;
+    if !matches!(value, Json::Obj(_)) {
+        return None;
+    }
+    let ts = match value.get("ts") {
+        Some(Json::Num(timestamp)) if timestamp.is_finite() => *timestamp,
+        Some(Json::Str(timestamp)) => parse_iso_ts(timestamp).unwrap_or(0.0),
+        _ => 0.0,
+    };
+    let level = value
+        .get("level")
+        .and_then(Json::as_str)
+        .unwrap_or("LOG")
+        .to_ascii_uppercase();
+    let logger = value.get("logger").and_then(Json::as_str).unwrap_or("");
+    let message = value
+        .get("msg")
+        .and_then(Json::as_str)
+        .or_else(|| value.get("message").and_then(Json::as_str))
+        .unwrap_or("");
+    let summary = match (logger.is_empty(), message.is_empty()) {
+        (true, true) => "Caddy event".to_string(),
+        (true, false) => message.to_string(),
+        (false, true) => logger.to_string(),
+        (false, false) => format!("{logger}: {message}"),
+    };
+    Some(Rec {
+        ts,
+        src,
+        status: 0,
+        method: sanitize(&level),
+        uri: sanitize(&summary),
+        ip: "-".to_string(),
+        user: "-".to_string(),
+        ua: String::new(),
+        size: 0,
+        bytes_in: 0,
+        dur: 0.0,
+        hidden: false,
+        ctype: String::new(),
+        raw: None,
+    })
+}
+
 // ---------------------------------------------------------------------------
 // Klassifikation
 // ---------------------------------------------------------------------------
@@ -2510,7 +2556,16 @@ fn spawn_worker(
                 }
                 audit.lines += 1;
                 let line = String::from_utf8_lossy(&raw);
-                if let Some(mut rec) = parse_line(&line, src, access_only, &mut audit) {
+                let no_request_before = audit.norequest;
+                let parsed = parse_line(&line, src, access_only, &mut audit);
+                let mut record = parsed.or_else(|| {
+                    if include_raw && audit.norequest > no_request_before {
+                        parse_non_request_line(&line, src)
+                    } else {
+                        None
+                    }
+                });
+                if let Some(mut rec) = record.take() {
                     if include_raw {
                         rec.raw = Some(line.to_string());
                     }
@@ -7949,7 +8004,10 @@ fn load_log_window(cfg: &RunCfg, sel: &Selection) -> (VecDeque<Rec>, u64, Audit)
 }
 
 fn log_record_matches(record: &Rec, query: &str, errors_only: bool) -> bool {
-    if errors_only && record.status < 400 {
+    if errors_only
+        && record.status < 400
+        && !matches!(record.method.as_str(), "ERROR" | "FATAL" | "PANIC")
+    {
         return false;
     }
     if query.is_empty() {
@@ -8081,9 +8139,16 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
                 for line in tailer.poll() {
                     let mut live_audit = Audit::default();
                     live_audit.lines += 1;
-                    if let Some(mut record) =
-                        parse_line(&line, tailer.src, cfg.access_only, &mut live_audit)
-                    {
+                    let no_request_before = live_audit.norequest;
+                    let parsed = parse_line(&line, tailer.src, cfg.access_only, &mut live_audit);
+                    let record = parsed.or_else(|| {
+                        if live_audit.norequest > no_request_before {
+                            parse_non_request_line(&line, tailer.src)
+                        } else {
+                            None
+                        }
+                    });
+                    if let Some(mut record) = record {
                         record.raw = Some(line.clone());
                         if cfg.filter.matches(&record) {
                             total = total.saturating_add(1);
@@ -8137,7 +8202,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
             rst()
         ));
         let filter_label = if errors_only {
-            "Filter: HTTP-Fehler ≥ 400"
+            "Filter: HTTP-Fehler ≥ 400 / Log-Level ERROR"
         } else {
             "Filter: alle Statuscodes"
         };
@@ -8473,6 +8538,16 @@ mod tests {
         let args = vec!["--logs".to_string(), "--dirs".to_string(), "/tmp".to_string()];
         let cfg = cli(&args).unwrap();
         assert_eq!(cfg.mode, 5);
+    }
+
+    #[test]
+    fn non_request_caddy_events_are_available_to_log_explorer() {
+        let line = r#"{"ts":1760000000.5,"level":"error","logger":"tls.obtain","msg":"certificate renewal failed"}"#;
+        let rec = parse_non_request_line(line, 2).unwrap();
+        assert_eq!(rec.method, "ERROR");
+        assert!(rec.uri.contains("tls.obtain"));
+        assert!(rec.uri.contains("certificate renewal failed"));
+        assert!(log_record_matches(&rec, "certificate", true));
     }
 
     #[test]
