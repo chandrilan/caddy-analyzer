@@ -1,0 +1,5 @@
+/target/
+/caddy-analyze
+/caddy-selftest-report.txt
+*.csv
+*.jsonl
