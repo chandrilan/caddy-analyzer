@@ -3,10 +3,16 @@ name = "caddy-analyzer"
 version = "6.3.0"
 edition = "2021"
 rust-version = "1.70"
-description = "Fast Caddy JSON access-log analyzer with interactive TUI and CLI"
+description = "Fast, dependency-free Caddy JSON access-log analyzer with an interactive TUI and CLI"
 readme = "README.md"
 publish = false
+default-run = "caddy-analyze"
 
 [[bin]]
 name = "caddy-analyze"
 path = "caddy-analyzer.rs"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
