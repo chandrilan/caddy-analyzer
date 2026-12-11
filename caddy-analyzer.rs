@@ -40,8 +40,7 @@ use std::os::unix::fs::MetadataExt;
 use std::sync::mpsc;
 use std::sync::OnceLock;
 use std::thread;
-use std::time::{Duration, Instant};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 #[path = "src/time.rs"]
 mod time;
