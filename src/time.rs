@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 //! UTC timestamp parsing and formatting helpers.
 //! Kept independent from the analyzer pipeline so date handling can be tested in isolation.
 use std::time::{SystemTime, UNIX_EPOCH};
