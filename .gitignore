@@ -1,5 +1,11 @@
 /target/
 /caddy-analyze
 /caddy-selftest-report.txt
+
+# Log-derived exports and local security state can contain client identifiers.
 *.csv
 *.jsonl
+*.report.html
+*-report.html
+threat-db*.json
+blocklist*.txt
