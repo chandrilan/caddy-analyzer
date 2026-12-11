@@ -33,7 +33,8 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, BufWriter, IsTerminal, Read, Seek, SeekFrom, Write};
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::MetadataExt;
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::OnceLock;
 use std::thread;
@@ -7922,7 +7923,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
         lines.push(format!(
             "{}{}  LOG-EXPLORER{}  {}  {}{}",
             bold(), fg(C_ACCENT), rst(), range_label,
-            if live { format!("{}● LIVE{}", fg(C_OK), rst()) } else { format!("{}○ PAUSE{}", fg(C_MUTED), rst()) }
+            if live { format!("{}● LIVE{}", fg(C_OK), rst()) } else { format!("{}○ PAUSE{}", fg(C_MUTED), rst()) }, rst()
         ));
         lines.push(format!(
             "{}{}{} · {} Dateien · {} Einträge · {} Quellzeilen gelesen{}",
