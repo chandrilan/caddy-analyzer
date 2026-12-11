@@ -17,7 +17,7 @@ Run `caddy-analyze --logs` or select **Log-Explorer** in the cockpit. The defaul
 - `l`: start or pause live following of current log files.
 - `q`: return to the service/period selection.
 
-The viewer retains up to 20,000 recent entries and up to 32 MiB of original JSON lines in memory. If the row buffer fills, the interface reports how many older entries are outside the buffer. Very large individual lines may remain visible in the table without their raw detail payload. Malformed JSON and non-request operational events are counted separately.
+The viewer retains up to 20,000 recent entries and up to 32 MiB of original JSON lines in memory. If the raw-detail budget fills, older rows remain visible but their original JSON detail may be discarded. If the row buffer fills, the interface reports how many older entries are outside the buffer. Malformed JSON and non-request operational events are counted separately.
 
 ## Highlights
 
