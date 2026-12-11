@@ -4718,17 +4718,19 @@ fn menu(groups: &[Group]) -> RunCfg {
 // Kommandozeile
 // ---------------------------------------------------------------------------
 fn print_help() {
-    println!("{}Caddy Log Analyzer v{} (Rust){}", bold(), VERSION, rst());
+    println!("{}Caddy Analyzer v{} (Rust){}", bold(), VERSION, rst());
     println!();
     println!("AUFRUF");
     println!("  caddy-analyze                 ohne Argumente: interaktives Menü");
     println!("  caddy-analyze [Optionen]      nicht-interaktiv (z. B. für Skripte/CRON)");
     println!();
     println!("MODUS");
-    println!("  -m, --mode <1-4>              1 Historie (Zeilen + Dashboard)");
+    println!("  -m, --mode <1-5>              1 Historie (Zeilen + Dashboard)");
     println!("                                2 Live-Stream (tail -F)");
     println!("                                3 Nur Dashboard (Standard)");
     println!("                                4 Nur Zeilen (alt -> neu)");
+    println!("                                5 Log-Explorer (24h, scrollen, suchen, Details, live)");
+    println!("      --logs                    Kurzform für --mode 5");
     println!("  -f, --follow                  Kurzform für --mode 2");
     println!();
     println!("AUSWAHL");
@@ -4845,10 +4847,12 @@ fn cli(args: &[String]) -> Result<RunCfg, String> {
                     "2" | "live" | "follow" => Some(2),
                     "3" | "dash" | "dashboard" => Some(3),
                     "4" | "rows" | "zeilen" => Some(4),
+                    "5" | "logs" | "log" => Some(5),
                     _ => return Err(format!("unbekannter Modus '{}'", v)),
                 };
             }
             "-f" | "--follow" => mode = Some(2),
+            "--logs" => mode = Some(5),
             "-a" | "--app" => app = Some(need(a.as_str(), &mut i, args)?),
             "--no-archives" => archives = false,
             "--since" => since_spec = Some(need(a.as_str(), &mut i, args)?),
@@ -7978,7 +7982,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
     cfg.app = app;
     cfg.dirs = dirs.to_vec();
     cfg.archives = true;
-    cfg.access_only = true;
+    cfg.access_only = false;
     cfg.filter = Filter::new();
     cfg.filter.no_rclone = false;
     cfg.filter.no_207 = false;
@@ -8016,6 +8020,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
             for tailer in &mut tailers {
                 for line in tailer.poll() {
                     let mut live_audit = Audit::default();
+                    live_audit.lines += 1;
                     if let Some(mut record) =
                         parse_line(&line, tailer.src, cfg.access_only, &mut live_audit)
                     {
@@ -8062,6 +8067,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
             },
             rst()
         ));
+        let dropped = total.saturating_sub(rows.len() as u64);
         lines.push(format!(
             "{}{}{} · {} Dateien · {} Einträge · {} Quellzeilen gelesen{}",
             fg(C_MUTED),
@@ -8070,6 +8076,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
             nfiles,
             fmt_int(total),
             fmt_int(audit.lines),
+            if dropped > 0 { format!(" · {} ältere Einträge wegen Speicherlimit nicht gehalten", fmt_int(dropped)) } else { String::new() },
             rst()
         ));
         lines.push(format!(
@@ -8174,7 +8181,11 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
                 follow_tail = true;
             }
             Key::Char('l') if !editing_search => {
-                live = !live;
+                if !live && sel.live.is_empty() {
+                    message_box(term, "Kein Live-Log", &["Für diese Auswahl gibt es keine aktuelle .log-Datei.".to_string()]);
+                } else {
+                    live = !live;
+                }
                 if live && tailers.is_empty() {
                     tailers = sel
                         .live
@@ -8288,6 +8299,14 @@ fn run_cfg(cfg: &RunCfg) {
         return;
     }
     match select(&groups, &cfg.app, cfg.archives) {
+        if cfg.mode == 5 {
+            if let Some(mut term) = Term::enter() {
+                log_explorer(&mut term, &groups, &cfg.dirs);
+            } else {
+                eprintln!("Der Log-Explorer benötigt ein interaktives Terminal.");
+            }
+            return;
+        }
         Some(sel) => {
             if cfg.mode == 2 {
                 run_live(cfg, &sel);
@@ -8354,6 +8373,15 @@ fn main() {
         eprintln!("Keine Log-Dateien gefunden in: {}", cfg.dirs.join(", "));
         std::process::exit(1);
     }
+    if cfg.mode == 5 {
+        let Some(mut term) = Term::enter() else {
+            eprintln!("Der Log-Explorer benötigt ein interaktives Terminal.");
+            std::process::exit(2);
+        };
+        log_explorer(&mut term, &groups, &cfg.dirs);
+        return;
+    }
+
     let sel = match select(&groups, &cfg.app, cfg.archives) {
         Some(s) => s,
         None => {
@@ -8375,6 +8403,31 @@ fn main() {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn cli_exposes_log_explorer_mode() {
+        let args = vec!["--logs".to_string(), "--dirs".to_string(), "/tmp".to_string()];
+        let cfg = cli(&args).unwrap();
+        assert_eq!(cfg.mode, 5);
+    }
+
+    #[test]
+    fn log_explorer_search_and_error_filter_are_consistent() {
+        let rec = mk(1.0, "192.0.2.1", "/admin/login", 401, 0, "-", "POST");
+        assert!(log_record_matches(&rec, "admin", false));
+        assert!(log_record_matches(&rec, "192.0.2.1", true));
+        assert!(log_record_matches(&rec, "admin", true));
+        assert!(!log_record_matches(&rec, "other", false));
+        let ok = mk(1.0, "192.0.2.2", "/", 200, 0, "-", "GET");
+        assert!(!log_record_matches(&ok, "", true));
+    }
+
+    #[test]
+    fn log_detail_wrap_preserves_complete_content() {
+        let raw = r#"{"message":"abcdef"}"#;
+        let wrapped = wrap_log_text(raw, 5);
+        assert_eq!(wrapped.concat(), raw);
+    }
 
     #[test]
     fn cli_rejects_non_finite_watchdog_window() {
