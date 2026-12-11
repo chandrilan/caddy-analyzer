@@ -8350,7 +8350,6 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
 }
 
 /// Hauptschleife des Cockpits. Rückgabe: false, wenn kein interaktives Terminal verfügbar ist.
-
 fn cockpit(groups: &[Group], dirs: &[String]) -> bool {
     let mut term = match Term::enter() {
         Some(t) => t,
