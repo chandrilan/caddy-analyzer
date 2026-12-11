@@ -1,7 +1,7 @@
 #!/usr/bin/env rust
 #![forbid(unsafe_code)]
 // ============================================================================
-// Caddy Log Analyzer v6.3 (Rust)
+// Caddy Analyzer v1.0.0 (Rust)
 // ----------------------------------------------------------------------------
 // Neufassung des Python-Skripts "Caddy Log Analyzer v4.1" in Rust.
 //
