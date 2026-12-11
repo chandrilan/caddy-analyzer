@@ -68,6 +68,7 @@ fn create_private_file(path: &str) -> io::Result<File> {
     let file = fs::OpenOptions::new()
         .write(true)
         .create(true)
+        .truncate(false)
         .mode(0o600)
         .open(path)?;
     // Tighten permissions before truncating an existing, possibly world-readable file.
@@ -419,7 +420,7 @@ fn dav_user(uri: &str) -> Option<String> {
         if let Some(after) = rest.strip_prefix(sec) {
             if let Some(seg_start) = after.strip_prefix('/') {
                 let seg: &str = seg_start
-                    .split(|c| c == '/' || c == '?' || c == '#')
+                    .split(['/', '?', '#'])
                     .next()
                     .unwrap_or("");
                 if !seg.is_empty() {
@@ -1198,10 +1199,10 @@ impl Stats {
         self.n += 1;
         let ts = r.ts;
         let st = r.status;
-        if self.first.map_or(true, |f| ts < f) {
+        if self.first.is_none_or(|f| ts < f) {
             self.first = Some(ts);
         }
-        if self.last.map_or(true, |l| ts > l) {
+        if self.last.is_none_or(|l| ts > l) {
             self.last = Some(ts);
         }
         let cls = if st == 0 { 0usize } else { (st / 100) as usize };
@@ -1454,7 +1455,7 @@ fn timeline(st: &Stats, width: usize) -> Vec<String> {
     let first_m = st.minutes.keys().copied().min().unwrap_or(0);
     let last_m = st.minutes.keys().copied().max().unwrap_or(0);
     let span = (last_m - first_m + 1).max(1);
-    let target = std::cmp::max(20, std::cmp::min(width.saturating_sub(18), 90));
+    let target = width.saturating_sub(18).clamp(20, 90);
     let steps = [
         1usize, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, 43200,
     ];
@@ -1463,7 +1464,7 @@ fn timeline(st: &Stats, width: usize) -> Vec<String> {
         .copied()
         .find(|&s| span as f64 / s as f64 <= target as f64)
         .unwrap_or(43200);
-    let nb = (((span as i64) - 1) / (b as i64) + 1).max(1) as usize;
+    let nb = ((span - 1) / b as i64 + 1).max(1) as usize;
     let mut req = vec![0u64; nb];
     let mut err = vec![0u64; nb];
     for (m, c) in &st.minutes {
@@ -1751,7 +1752,7 @@ fn insights(st: &Stats, srcs: &[String]) -> Vec<(&'static str, String)> {
     for (i, x) in st.srcs.iter().enumerate() {
         if x.n >= 50 {
             let rate = (x.e4 + x.e5) as f64 / x.n as f64;
-            if cand.map_or(true, |(_, r)| rate > r) {
+            if cand.is_none_or(|(_, r)| rate > r) {
                 cand = Some((i, rate));
             }
         }
@@ -1816,7 +1817,7 @@ fn insights(st: &Stats, srcs: &[String]) -> Vec<(&'static str, String)> {
             let mut sv = x.durs.clone();
             sv.sort_by(|a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal));
             let p95 = percentile(&sv, 0.95);
-            if slowest.map_or(true, |(_, r)| p95 > r) {
+            if slowest.is_none_or(|(_, r)| p95 > r) {
                 slowest = Some((i, p95));
             }
         }
@@ -2054,8 +2055,7 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
         .map(|&i| disp(&srcs[i]).chars().count())
         .max()
         .unwrap_or(1)
-        .min(24)
-        .max(1);
+        .clamp(1, 24);
     let bw = 22usize;
     out.push(format!(
         "  {}{:<namew$} {:>10} {:<bw$} {:>6} {:>6} {:>7} {:>10}{}",
@@ -2776,7 +2776,7 @@ fn spawn_worker(
                         if tx.send(Msg::Rec(rec)).is_err() {
                             return; // Hauptprogramm beendet
                         }
-                    } else if forensic_tap && filter.since.map_or(true, |t| rec.ts >= t) {
+                    } else if forensic_tap && filter.since.is_none_or(|t| rec.ts >= t) {
                         // Die Forensik braucht auch, was der Anzeigefilter ausblendet
                         // (z. B. 207 = WebDAV-Erfolg), sonst fehlen Login-Erfolge.
                         rec.hidden = true;
@@ -3486,7 +3486,7 @@ impl Forensics {
         // Schwergewichte je Stunde (Misra-Gries, Näherung) – nur für Records, die
         // auch in den Statistiken landen, damit Basislinie und Verursacher passen
         if !r.hidden {
-            let top = self.hour_top.entry(hour).or_insert_with(Vec::new);
+            let top = self.hour_top.entry(hour).or_default();
             if let Some(e) = top.iter_mut().find(|e| e.0 == r.ip) {
                 e.1 += 1;
             } else if top.len() < MG_K {
@@ -4816,7 +4816,7 @@ fn run_live(cfg: &RunCfg, sel: &Selection) {
                                 e.1 += 1;
                             }
                             let (sc, f4) = (e.0, e.1);
-                            let quiet = wd_quiet.get(&rec.ip).map_or(false, |&q| tnow - q < 300.0);
+                            let quiet = wd_quiet.get(&rec.ip).is_some_and(|&q| tnow - q < 300.0);
                             if sc + f4 >= cfg.watchdog_threshold && !quiet {
                                 wd_quiet.insert(rec.ip.clone(), tnow);
                                 wd_counts.remove(&rec.ip);
@@ -7245,7 +7245,7 @@ fn view_performance(s: &Session, width: usize) -> Vec<String> {
         .enumerate()
         .filter(|x| x.1 > 0)
         .collect();
-    sb.sort_by(|a, b| b.1.cmp(&a.1));
+    sb.sort_by_key(|a| std::cmp::Reverse(a.1));
     let mxb = sb.first().map(|x| x.1).unwrap_or(1).max(1);
     out.push(format!("  {}nach Dienst{}", fg(C_MUTED), rst()));
     for (i, b) in sb.iter().take(8) {
@@ -7330,7 +7330,7 @@ fn view_services_trend(s: &Session, width: usize) -> Vec<String> {
             rows.push((sid, b, n, e));
         }
     }
-    rows.sort_by(|a, b| b.2.cmp(&a.2));
+    rows.sort_by_key(|a| std::cmp::Reverse(a.2));
     out.push(format!(
         "  {}{} bis {} UTC · je Zeichen ≈ {}{}",
         fg(C_MUTED),
@@ -7593,7 +7593,7 @@ fn view_compare(
         .map(|i| (i, prev.stats.srcs[i].n, cur.stats.srcs[i].n))
         .filter(|x| x.1 + x.2 > 0)
         .collect();
-    sv.sort_by(|x, y| (y.1 + y.2).cmp(&(x.1 + x.2)));
+    sv.sort_by_key(|x| std::cmp::Reverse(x.1 + x.2));
     for (i, o, n) in sv.iter().take(15) {
         out.push(format!(
             "  {:<26} {:>12} → {:>12}   {}",
@@ -8217,7 +8217,7 @@ fn draw_loading(term: &mut Term, count: u64, secs: f64, nfiles: usize, label: &s
     ));
     l.push(center(&format!("{}{}{}", fg(C_MUTED), label, rst()), w));
     l.push(String::new());
-    l.push(center(&format!("{}", hint("q", "abbrechen")), w));
+    l.push(center(&hint("q", "abbrechen"), w));
     term.draw(&l);
 }
 
@@ -8505,7 +8505,7 @@ fn cockpit_session(term: &mut Term, groups: &[Group], start_tab_name: &str, comp
             let mut sessions = load_sessions(term, &cfg, &sel, &ranges, &labels);
             let cur = sessions.pop().unwrap();
             let prev = sessions.pop();
-            if cur.stats.n == 0 && prev.as_ref().map_or(true, |p| p.stats.n == 0) {
+            if cur.stats.n == 0 && prev.as_ref().is_none_or(|p| p.stats.n == 0) {
                 message_box(
                     term,
                     "Keine passenden Einträge",
@@ -9435,7 +9435,7 @@ mod tests {
     #[test]
     fn spike_factor_cap() {
         assert_eq!(fmt_factor(7119.0), "×>100");
-        assert_eq!(fmt_factor(3.14), "×3.1");
+        assert_eq!(fmt_factor(314.0 / 100.0), "×3.1");
     }
 
     #[test]
