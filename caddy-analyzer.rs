@@ -57,6 +57,8 @@ use terminal::{
     run_tabs, spinner, stacked_bar, strip_ansi, Item, Key, Tab,
     TabsExit, Term,
 };
+#[cfg(test)]
+use terminal::{ansi_trunc, parse_keys, vis_width};
 
 const VERSION: &str = "6.3";
 const DEFAULT_DIRS: &str = "/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log";
