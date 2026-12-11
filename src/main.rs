@@ -7853,7 +7853,7 @@ fn truncate_log_field(value: &mut String, max_bytes: usize) {
     }
     let boundary = value
         .char_indices()
-        .take_while(|(start, ch)| start + ch.len_utf8() <= max_bytes)
+        .take_while(|(start, ch)| *start + ch.len_utf8() <= max_bytes)
         .map(|(start, ch)| start + ch.len_utf8())
         .last()
         .unwrap_or(0);
@@ -7872,7 +7872,7 @@ fn push_log_row(rows: &mut VecDeque<Rec>, raw_bytes: &mut usize, mut record: Rec
     if rows.len() == LOG_EXPLORER_ROW_CAP {
         if let Some(oldest) = rows.pop_front() {
             if let Some(raw) = oldest.raw {
-                *raw_bytes = raw_bytes.saturating_sub(raw.len());
+                *raw_bytes = (*raw_bytes).saturating_sub(raw.len());
             }
         }
     }
@@ -7882,26 +7882,26 @@ fn push_log_row(rows: &mut VecDeque<Rec>, raw_bytes: &mut usize, mut record: Rec
         record.raw = None;
         incoming = 0;
     }
-    while raw_bytes.saturating_add(incoming) > LOG_EXPLORER_RAW_CAP_BYTES {
+    while (*raw_bytes).saturating_add(incoming) > LOG_EXPLORER_RAW_CAP_BYTES {
         let mut released = 0usize;
         for old in rows.iter_mut() {
             if let Some(raw) = old.raw.take() {
                 released = released.saturating_add(raw.len());
-                if raw_bytes.saturating_sub(released).saturating_add(incoming)
+                if (*raw_bytes).saturating_sub(released).saturating_add(incoming)
                     <= LOG_EXPLORER_RAW_CAP_BYTES
                 {
                     break;
                 }
             }
         }
-        *raw_bytes = raw_bytes.saturating_sub(released);
+        *raw_bytes = (*raw_bytes).saturating_sub(released);
         if released == 0 {
             record.raw = None;
             incoming = 0;
             break;
         }
     }
-    *raw_bytes = raw_bytes.saturating_add(incoming);
+    *raw_bytes = (*raw_bytes).saturating_add(incoming);
     rows.push_back(record);
 }
 
@@ -8126,7 +8126,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
         ));
         let dropped = total.saturating_sub(rows.len() as u64);
         lines.push(format!(
-            "{}{}{} · {} Dateien · {} Einträge · {} Quellzeilen gelesen{}",
+            "{}{}{} · {} Dateien · {} Einträge · {} Quellzeilen gelesen{}{}",
             fg(C_MUTED),
             sel.names.join(", "),
             rst(),
