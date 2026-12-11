@@ -8298,15 +8298,15 @@ fn run_cfg(cfg: &RunCfg) {
         eprintln!("Keine Log-Dateien gefunden in: {}", cfg.dirs.join(", "));
         return;
     }
-    match select(&groups, &cfg.app, cfg.archives) {
-        if cfg.mode == 5 {
-            if let Some(mut term) = Term::enter() {
-                log_explorer(&mut term, &groups, &cfg.dirs);
-            } else {
-                eprintln!("Der Log-Explorer benötigt ein interaktives Terminal.");
-            }
-            return;
+    if cfg.mode == 5 {
+        if let Some(mut term) = Term::enter() {
+            log_explorer(&mut term, &groups, &cfg.dirs);
+        } else {
+            eprintln!("Der Log-Explorer benötigt ein interaktives Terminal.");
         }
+        return;
+    }
+    match select(&groups, &cfg.app, cfg.archives) {
         Some(sel) => {
             if cfg.mode == 2 {
                 run_live(cfg, &sel);
