@@ -44,4 +44,3 @@ pub(crate) fn write_private_file(path: &str, contents: &[u8]) -> io::Result<()> 
     }
     result
 }
-
