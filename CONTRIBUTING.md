@@ -3,8 +3,8 @@
 ## Development environment
 
 - Linux/Unix
-- Rust 1.70 or newer
-- No third-party Rust dependencies
+- Rust 1.85 or newer
+- Cargo
 
 ## Validate changes
 
@@ -19,11 +19,11 @@ Add regression tests for parser, decoder, filtering, aggregation, forensic, or t
 
 ## Design guidelines
 
-- Keep the runtime dependency-free unless a dependency has a clear, documented benefit.
+- Prefer maintained ecosystem crates over custom implementations of standard formats and protocols.
 - Keep parsing bounded and fail closed on malformed input.
 - Do not log raw request data in diagnostics or self-test output.
 - Treat IP addresses, paths, usernames, and user-agent values as sensitive.
-- Keep CLI behavior and the direct `rustc` build working.
+- Keep CLI behavior and the Cargo build working.
 - Prefer small, isolated modules with explicit interfaces over moving tightly coupled code mechanically.
 
 ## Change workflow
