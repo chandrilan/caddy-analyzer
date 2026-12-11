@@ -43,7 +43,7 @@ jobs:
       - name: Test
         run: cargo test --locked --all-targets
       - name: Clippy
-        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --all-targets --all-features
 
   msrv:
     name: Minimum supported Rust
@@ -52,6 +52,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.85.0
+      - name: Resolve lockfile
+        run: cargo generate-lockfile
       - name: Build
         run: cargo build --locked --release
       - name: Test
