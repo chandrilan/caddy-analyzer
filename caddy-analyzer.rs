@@ -71,10 +71,11 @@ fn create_private_file(path: &str) -> io::Result<File> {
     let file = fs::OpenOptions::new()
         .write(true)
         .create(true)
-        .truncate(true)
         .mode(0o600)
         .open(path)?;
+    // Tighten permissions before truncating an existing, possibly world-readable file.
     file.set_permissions(fs::Permissions::from_mode(0o600))?;
+    file.set_len(0)?;
     Ok(file)
 }
 
