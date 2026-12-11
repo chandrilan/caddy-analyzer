@@ -1,6 +1,6 @@
 # Caddy Log Analyzer
 
-A dependency-free Rust application for analyzing Caddy JSON access logs and rotated `.log.gz` archives. It combines a terminal dashboard, a script-friendly CLI, forensic heuristics, live following, and offline HTML/CSV/JSONL exports.
+A Rust application for analyzing Caddy JSON access logs and rotated `.log.gz` archives. It combines a terminal dashboard, a script-friendly CLI, forensic heuristics, live following, and offline HTML/CSV/JSONL exports.
 
 ## Highlights
 
@@ -11,7 +11,7 @@ A dependency-free Rust application for analyzing Caddy JSON access logs and rota
 - Tracks suspicious IP activity across runs and can generate a firewall blocklist.
 - Produces offline HTML reports and CSV/JSON Lines exports.
 - Includes parser, decompressor, filtering, terminal, and forensic regression tests.
-- Uses only the Rust standard library; no third-party crates are required.
+- Uses established Rust crates where they improve correctness and maintainability; dependencies are kept deliberate and audited.
 
 ## Requirements
 
