@@ -491,7 +491,6 @@ fn parse_line(line: &str, src: u16, access_only: bool, audit: &mut Audit) -> Opt
     })
 }
 
-
 fn parse_non_request_line(line: &str, src: u16) -> Option<Rec> {
     let value = json_parse(line.as_bytes()).ok()?;
     if !matches!(value, Json::Obj(_)) {
@@ -502,11 +501,7 @@ fn parse_non_request_line(line: &str, src: u16) -> Option<Rec> {
         Some(Json::Str(timestamp)) => parse_iso_ts(timestamp).unwrap_or(0.0),
         _ => 0.0,
     };
-    let level = value
-        .get("level")
-        .and_then(Json::as_str)
-        .unwrap_or("LOG")
-        .to_ascii_uppercase();
+    let level = value.get("level").and_then(Json::as_str).unwrap_or("LOG").to_ascii_uppercase();
     let logger = value.get("logger").and_then(Json::as_str).unwrap_or("");
     let message = value
         .get("msg")
@@ -4788,7 +4783,9 @@ fn print_help() {
     println!("                                2 Live-Stream (tail -F)");
     println!("                                3 Nur Dashboard (Standard)");
     println!("                                4 Nur Zeilen (alt -> neu)");
-    println!("                                5 Log-Explorer (24h, scrollen, suchen, Details, live)");
+    println!(
+        "                                5 Log-Explorer (24h, scrollen, suchen, Details, live)"
+    );
     println!("      --logs                    Kurzform für --mode 5");
     println!("  -f, --follow                  Kurzform für --mode 2");
     println!();
@@ -8201,7 +8198,14 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
             nfiles,
             fmt_int(total),
             fmt_int(audit.lines),
-            if dropped > 0 { format!(" · {} ältere Einträge wegen Speicherlimit nicht gehalten", fmt_int(dropped)) } else { String::new() },
+            if dropped > 0 {
+                format!(
+                    " · {} ältere Einträge wegen Speicherlimit nicht gehalten",
+                    fmt_int(dropped)
+                )
+            } else {
+                String::new()
+            },
             rst()
         ));
         let filter_label = if errors_only {
@@ -8314,7 +8318,11 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
             }
             Key::Char('l') if !editing_search => {
                 if !live && sel.live.is_empty() {
-                    message_box(term, "Kein Live-Log", &["Für diese Auswahl gibt es keine aktuelle .log-Datei.".to_string()]);
+                    message_box(
+                        term,
+                        "Kein Live-Log",
+                        &["Für diese Auswahl gibt es keine aktuelle .log-Datei.".to_string()],
+                    );
                 } else {
                     live = !live;
                 }
