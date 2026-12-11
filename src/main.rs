@@ -4817,6 +4817,9 @@ fn print_help() {
     println!("  -V, --version                 Versionsnummer anzeigen");
     println!("  -h, --help                    diese Hilfe");
     println!();
+    println!("LIZENZ");
+    println!("  GPL-3.0-only · Keine Gewährleistung · vollständiger Lizenztext in LICENSE");
+    println!();
     println!("ZUSATZFUNKTIONEN");
     println!("      --no-python               mit --selftest: Python-Gegenprobe (JSON/Summen) abschalten");
     println!("      --selftest                prüft Decoder/Parser gegen deine echten Logs und das System-gzip;");
@@ -7220,6 +7223,10 @@ fn home_screen(term: &mut Term, groups: &[Group], items: &[Item], start: usize) 
         }
         let tip = TIPS[(tick / 60) % TIPS.len()];
         l.push(center(&format!("{}💡 {}{}", fg(C_MUTED), tip, rst()), w));
+        l.push(center(
+            &format!("{}GPL-3.0-only · Keine Gewährleistung · Lizenztext: LICENSE{}", fg(C_MUTED), rst()),
+            w,
+        ));
         l.push(String::new());
         l.push(center(
             &format!(
