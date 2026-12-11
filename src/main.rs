@@ -8013,7 +8013,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
         ));
         lines.push(format!("{}{}", fg(C_MUTED), print_header()));
         for (index, record) in matched.iter().enumerate().skip(first).take(body_rows) {
-            let marker = if index == selected { format!("{}›{}", fg(C_ACCENT), rst()) } else { \" \".to_string() };
+            let marker = if index == selected { format!("{}›{}", fg(C_ACCENT), rst()) } else { " ".to_string() };
             lines.push(format!("{}{}", marker, fmt_row(record, &sel.names)));
         }
         while lines.len() < term.rows.saturating_sub(2) { lines.push(String::new()); }
