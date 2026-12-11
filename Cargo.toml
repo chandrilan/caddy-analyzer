@@ -13,6 +13,10 @@ default-run = "caddy-analyze"
 name = "caddy-analyze"
 path = "caddy-analyzer.rs"
 
+[dependencies]
+flate2 = "1.1"
+serde_json = "1.0"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
