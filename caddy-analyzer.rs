@@ -55,7 +55,11 @@ mod gzip;
 use gzip::GzDecoder;
 #[path = "src/terminal.rs"]
 mod terminal;
-use terminal::*;
+use terminal::{
+    ansi_trunc, center, checklist, chooser, hint, item, logo_lines, message_box, pad_right,
+    panel, parse_keys, run_tabs, spinner, stacked_bar, strip_ansi, vis_width, Item, Key, Tab,
+    TabsExit, Term,
+};
 
 const VERSION: &str = "6.3";
 const DEFAULT_DIRS: &str = "/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log";
