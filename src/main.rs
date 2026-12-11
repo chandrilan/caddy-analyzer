@@ -1537,8 +1537,7 @@ fn heatmap(st: &Stats) -> Vec<String> {
     lines.push(format!("      {}{}{}", fg(C_MUTED), hdr, rst()));
     for wd in 0..7usize {
         let mut cells = String::new();
-        for h in 0..24usize {
-            let v = avg[wd][h];
+        for &v in &avg[wd] {
             let lvl =
                 if v == 0.0 { 0usize } else { 1 + (((v / mx).sqrt() * 7.999) as usize).min(7) };
             if use_color() {
@@ -2721,6 +2720,15 @@ impl ThreatEntry {
     }
 }
 
+#[derive(Debug, Default, Clone, Copy)]
+struct ThreatDelta {
+    scan: u64,
+    f401: u64,
+    wp_fail: u64,
+    noisy: u64,
+    alerts: u64,
+}
+
 struct ThreatDb {
     path: String,
     entries: HashMap<String, ThreatEntry>,
@@ -2762,17 +2770,13 @@ impl ThreatDb {
         ThreatDb { path: path.to_string(), entries, known_before, watermark }
     }
 
-    fn bump(
-        &mut self,
-        ip: &str,
-        scan: u64,
-        f401: u64,
-        wp_fail: u64,
-        noisy: u64,
-        alerts: u64,
-        now_ts: f64,
-    ) {
-        if scan == 0 && f401 == 0 && wp_fail == 0 && noisy == 0 && alerts == 0 {
+    fn bump(&mut self, ip: &str, delta: ThreatDelta, now_ts: f64) {
+        if delta.scan == 0
+            && delta.f401 == 0
+            && delta.wp_fail == 0
+            && delta.noisy == 0
+            && delta.alerts == 0
+        {
             return;
         }
         let e = self.entries.entry(ip.to_string()).or_insert(ThreatEntry {
@@ -2785,11 +2789,11 @@ impl ThreatDb {
             alerts: 0,
         });
         e.last_seen = now_ts;
-        e.scan += scan;
-        e.f401 += f401;
-        e.wp_fail += wp_fail;
-        e.noisy += noisy;
-        e.alerts += alerts;
+        e.scan += delta.scan;
+        e.f401 += delta.f401;
+        e.wp_fail += delta.wp_fail;
+        e.noisy += delta.noisy;
+        e.alerts += delta.alerts;
     }
 
     fn save(&self) -> io::Result<()> {
@@ -2935,7 +2939,7 @@ fn apply_threat_tracking(cfg: &RunCfg, acc: &OffenderAcc, db: Option<ThreatDb>) 
     let mut db = db;
     if let Some(db) = db.as_mut() {
         for (ip, (scan, f401, wp_fail, noisy)) in &offenders {
-            db.bump(ip, *scan, *f401, *wp_fail, *noisy, 0, ts);
+            db.bump(ip, ThreatDelta { scan: *scan, f401: *f401, wp_fail: *wp_fail, noisy: *noisy, alerts: 0 }, ts);
         }
         if acc.max_ts > db.watermark {
             db.watermark = acc.max_ts;
@@ -3344,13 +3348,13 @@ impl Forensics {
         let empty = (1..nh - 1).filter(|&i| cnt[i] == 0).count();
         // Viele leere Stunden = Lücken in der Log-Abdeckung (rotiert/gelöscht), nicht "ruhige" Stunden.
         let skip_empty = empty * 4 > nh;
-        for i in 1..nh - 1 {
-            if skip_empty && cnt[i] == 0 {
+        for (i, &count) in cnt.iter().enumerate().take(nh - 1).skip(1) {
+            if skip_empty && count == 0 {
                 continue;
             }
             let s = (h0 + i as i64).rem_euclid(24) as usize;
-            slots[s].push(cnt[i] as f64);
-            all.push(cnt[i] as f64);
+            slots[s].push(count as f64);
+            all.push(count as f64);
         }
         if all.is_empty() {
             return (Vec::new(), Some("keine belastbare Basislinie"));
@@ -3713,11 +3717,9 @@ fn html_timeline(st: &Stats, fo: &FoFindings) -> String {
 fn html_heatmap(st: &Stats) -> String {
     let (avg, _) = heat_averages(st);
     let mut mx = 0.0f64;
-    for w in 0..7 {
-        for h in 0..24 {
-            if avg[w][h] > mx {
-                mx = avg[w][h];
-            }
+    for day in &avg {
+        for &value in day {
+            mx = mx.max(value);
         }
     }
     let mx = if mx > 0.0 { mx } else { 1.0 };
@@ -3735,14 +3737,13 @@ fn html_heatmap(st: &Stats) -> String {
             ));
         }
     }
-    for w in 0..7 {
+    for (w, day) in avg.iter().enumerate() {
         s.push_str(&format!(
             "<text x=\"0\" y=\"{y:.1}\">{d}</text>",
             y = ty + w as f64 * ch + 16.0,
             d = WEEKDAYS[w]
         ));
-        for h in 0..24 {
-            let v = avg[w][h];
+        for (h, &v) in day.iter().enumerate() {
             let op = if v <= 0.0 { 0.05 } else { 0.12 + 0.88 * (v / mx) };
             s.push_str(&format!(
                 "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{cw}\" height=\"{ch}\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"{op:.2}\"><title>{d} {h:02}:00 UTC – Ø {v:.1} Req/h</title></rect>",
@@ -4436,7 +4437,7 @@ fn run_live(cfg: &RunCfg, sel: &Selection) {
                                     ),
                                 );
                                 if let Some(db) = tdb.as_mut() {
-                                    db.bump(&rec.ip, 0, 0, 0, 0, 1, tnow);
+                                    db.bump(&rec.ip, ThreatDelta { alerts: 1, ..ThreatDelta::default() }, tnow);
                                     if let Err(er) = db.save() {
                                         eprintln!("Warnung: Gedächtnis nicht gespeichert: {}", er);
                                     }
@@ -4520,9 +4521,11 @@ fn menu(groups: &[Group]) -> RunCfg {
 
     let bar43 = "=".repeat(43);
     println!(
-        "{}{}{}",
+        "{}\n{}\n===      Caddy Log Analyzer v{}        ===\n{}{}",
         fg(C_ACCENT),
-        format!("\n{}\n===      Caddy Log Analyzer v{}        ===\n{}", bar43, VERSION, bar43),
+        bar43,
+        VERSION,
+        bar43,
         rst()
     );
 
@@ -5616,10 +5619,11 @@ fn run_selftest(dirs: &[String], use_py: bool) {
             let mut rep = match res {
                 Ok(x) => x,
                 Err(_) => {
-                    let mut x = FileRep::default();
-                    x.id = id.clone();
-                    x.panicked = true;
-                    x
+                    FileRep {
+                        id: id.clone(),
+                        panicked: true,
+                        ..FileRep::default()
+                    }
                 }
             };
             if rep.gz && !rep.panicked {
@@ -6462,8 +6466,8 @@ fn hist_bars(h: &[u64; HN], width: usize) -> Vec<String> {
     let mx = h.iter().copied().max().unwrap_or(0).max(1);
     let mut out = Vec::new();
     let w = width.saturating_sub(34).clamp(10, 60);
-    for i in 0..HN {
-        let share = if total > 0 { h[i] as f64 / total as f64 * 100.0 } else { 0.0 };
+    for (i, &count) in h.iter().enumerate() {
+        let share = if total > 0 { count as f64 / total as f64 * 100.0 } else { 0.0 };
         let col = if i <= 6 {
             C_OK
         } else if i <= 9 {
@@ -6475,10 +6479,10 @@ fn hist_bars(h: &[u64; HN], width: usize) -> Vec<String> {
             "  {:<8} {}{}{}{} {:>9}  {:>5.1}%",
             hist_label(i),
             fg(col),
-            bar(h[i], mx, w),
+            bar(count, mx, w),
             rst(),
-            " ".repeat(w.saturating_sub(bar(h[i], mx, w).chars().count())),
-            fmt_int(h[i]),
+            " ".repeat(w.saturating_sub(bar(count, mx, w).chars().count())),
+            fmt_int(count),
             share
         ));
     }
