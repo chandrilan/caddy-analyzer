@@ -2939,7 +2939,17 @@ fn apply_threat_tracking(cfg: &RunCfg, acc: &OffenderAcc, db: Option<ThreatDb>) 
     let mut db = db;
     if let Some(db) = db.as_mut() {
         for (ip, (scan, f401, wp_fail, noisy)) in &offenders {
-            db.bump(ip, ThreatDelta { scan: *scan, f401: *f401, wp_fail: *wp_fail, noisy: *noisy, alerts: 0 }, ts);
+            db.bump(
+                ip,
+                ThreatDelta {
+                    scan: *scan,
+                    f401: *f401,
+                    wp_fail: *wp_fail,
+                    noisy: *noisy,
+                    alerts: 0,
+                },
+                ts,
+            );
         }
         if acc.max_ts > db.watermark {
             db.watermark = acc.max_ts;
@@ -4437,7 +4447,11 @@ fn run_live(cfg: &RunCfg, sel: &Selection) {
                                     ),
                                 );
                                 if let Some(db) = tdb.as_mut() {
-                                    db.bump(&rec.ip, ThreatDelta { alerts: 1, ..ThreatDelta::default() }, tnow);
+                                    db.bump(
+                                        &rec.ip,
+                                        ThreatDelta { alerts: 1, ..ThreatDelta::default() },
+                                        tnow,
+                                    );
                                     if let Err(er) = db.save() {
                                         eprintln!("Warnung: Gedächtnis nicht gespeichert: {}", er);
                                     }
@@ -5618,13 +5632,7 @@ fn run_selftest(dirs: &[String], use_py: bool) {
             }));
             let mut rep = match res {
                 Ok(x) => x,
-                Err(_) => {
-                    FileRep {
-                        id: id.clone(),
-                        panicked: true,
-                        ..FileRep::default()
-                    }
-                }
+                Err(_) => FileRep { id: id.clone(), panicked: true, ..FileRep::default() },
             };
             if rep.gz && !rep.panicked {
                 rep.refr = gzip_reference(p);
