@@ -33,13 +33,14 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, BufWriter, IsTerminal, Read, Seek, SeekFrom, Write};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
-use std::path::PathBuf;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::sync::mpsc;
 use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
+mod files;
+use files::{create_private_file, write_private_file};
 mod time;
 #[cfg(test)]
 use time::{civil_from_days, days_from_civil};
@@ -58,46 +59,6 @@ use terminal::{
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_DIRS: &str = "/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log";
-
-/// Create/truncate an output file with owner-only permissions (0600).
-/// Log exports and reputation data can contain client IPs, paths and usernames.
-fn create_private_file(path: &str) -> io::Result<File> {
-    let file =
-        fs::OpenOptions::new().write(true).create(true).truncate(false).mode(0o600).open(path)?;
-    // Tighten permissions before truncating an existing, possibly world-readable file.
-    file.set_permissions(fs::Permissions::from_mode(0o600))?;
-    file.set_len(0)?;
-    Ok(file)
-}
-
-/// Atomically replace a sensitive output file with a new owner-only file.
-fn write_private_file(path: &str, contents: &[u8]) -> io::Result<()> {
-    let target = PathBuf::from(path);
-    if let Some(parent) = target.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)?;
-        }
-    }
-    let name = target.file_name().and_then(|n| n.to_str()).unwrap_or("output");
-    let nonce =
-        std::time::SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
-    let temporary =
-        target.with_file_name(format!(".{}.{}.{}.tmp", name, std::process::id(), nonce));
-
-    let result = (|| {
-        let mut file =
-            fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temporary)?;
-        file.write_all(contents)?;
-        file.sync_all()?;
-        fs::rename(&temporary, &target)?;
-        Ok(())
-    })();
-
-    if result.is_err() {
-        let _ = fs::remove_file(&temporary);
-    }
-    result
-}
 
 // ---------------------------------------------------------------------------
 // Farben / Zeichen
