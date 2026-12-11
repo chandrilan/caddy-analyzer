@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           archive="caddy-analyze-${RUNNER_OS}-${RUNNER_ARCH}.tar.gz"
-          tar -czf "$archive" -C target/release caddy-analyze
+          tar -czf "$archive" -C target/release caddy-analyze -C "$GITHUB_WORKSPACE" LICENSE README.md
           shasum -a 256 "$archive" > "$archive.sha256"
       - uses: actions/upload-artifact@v4
         with:
