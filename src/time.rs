@@ -28,7 +28,7 @@ pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-pub(crate) fn ts_parts(ts: f64) -> (i64, i64, i64, i64, i64, i64) {
+fn ts_parts(ts: f64) -> (i64, i64, i64, i64, i64, i64) {
     let total = if ts.is_finite() && ts >= 0.0 { ts.floor() as i64 } else { 0 };
     let days = total.div_euclid(86400);
     let rem = total.rem_euclid(86400);
@@ -57,7 +57,7 @@ pub(crate) fn now() -> f64 {
         .unwrap_or(0.0)
 }
 
-pub(crate) fn parse_num_bytes(b: &[u8], i: usize, n: usize) -> Option<(i64, usize)> {
+fn parse_num_bytes(b: &[u8], i: usize, n: usize) -> Option<(i64, usize)> {
     if i + n > b.len() {
         return None;
     }
