@@ -1,5 +1,6 @@
 //! Streaming gzip/DEFLATE decoder with CRC32 and concatenated-member support.
 //! Isolated from Caddy record parsing behind the standard Read interface.
+#![allow(clippy::needless_range_loop)] // DEFLATE tables are defined and indexed by RFC code positions.
 use std::collections::VecDeque;
 use std::io::{self, Read};
 
