@@ -312,6 +312,7 @@ struct Rec {
     hidden: bool,
     /// Content-Type der Antwort (nur bei 2xx auf sensible Pfade erfasst, sonst leer)
     ctype: String,
+    raw: Option<String>,
 }
 
 #[derive(Default)]
@@ -484,6 +485,7 @@ fn parse_line(line: &str, src: u16, access_only: bool, audit: &mut Audit) -> Opt
         dur,
         hidden: false,
         ctype,
+        raw: None,
     })
 }
 
@@ -2467,6 +2469,7 @@ fn spawn_worker(
     filter: Filter,
     access_only: bool,
     forensic_tap: bool,
+    include_raw: bool,
 ) {
     thread::spawn(move || {
         let mut audit = Audit::default();
@@ -2507,6 +2510,9 @@ fn spawn_worker(
                 audit.lines += 1;
                 let line = String::from_utf8_lossy(&raw);
                 if let Some(mut rec) = parse_line(&line, src, access_only, &mut audit) {
+                    if include_raw {
+                        rec.raw = Some(line.to_string());
+                    }
                     if filter.matches(&rec) {
                         if tx.send(Msg::Rec(rec)).is_err() {
                             return; // Hauptprogramm beendet
@@ -4011,7 +4017,7 @@ fn run_analysis(cfg: &RunCfg, sel: &Selection) {
     let mut streams: Vec<Stream> = Vec::with_capacity(sel.jobs.len());
     for (src, files) in &sel.jobs {
         let (tx, rx) = mpsc::channel::<Msg>();
-        spawn_worker(tx, *src, files.clone(), filter.clone(), cfg.access_only, cfg.mode != 4);
+        spawn_worker(tx, *src, files.clone(), filter.clone(), cfg.access_only, cfg.mode != 4, false);
         streams.push(Stream { rx, pending: None, done: false, audit: None });
     }
 
@@ -5921,7 +5927,7 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         let mut streams: Vec<Stream> = Vec::new();
         for (src, files) in &sel.jobs {
             let (tx, rx) = mpsc::channel::<Msg>();
-            spawn_worker(tx, *src, files.clone(), flt.clone(), access_only, false);
+            spawn_worker(tx, *src, files.clone(), flt.clone(), access_only, false, false);
             streams.push(Stream { rx, pending: None, done: false, audit: None });
         }
         let t = std::time::Instant::now();
@@ -7280,7 +7286,7 @@ fn load_sessions(
     let mut streams: Vec<Stream> = Vec::new();
     for (src, files) in &sel.jobs {
         let (tx, rx) = mpsc::channel::<Msg>();
-        spawn_worker(tx, *src, files.clone(), filter.clone(), cfg.access_only, true);
+        spawn_worker(tx, *src, files.clone(), filter.clone(), cfg.access_only, true, false);
         streams.push(Stream { rx, pending: None, done: false, audit: None });
     }
     let nsrc = sel.names.len();
@@ -7815,7 +7821,7 @@ fn load_log_window(cfg: &RunCfg, sel: &Selection) -> (VecDeque<Rec>, u64, Audit)
     let mut streams: Vec<Stream> = Vec::with_capacity(sel.jobs.len());
     for (src, files) in &sel.jobs {
         let (tx, rx) = mpsc::channel::<Msg>();
-        spawn_worker(tx, *src, files.clone(), cfg.filter.clone(), cfg.access_only, false);
+        spawn_worker(tx, *src, files.clone(), cfg.filter.clone(), cfg.access_only, false, true);
         streams.push(Stream { rx, pending: None, done: false, audit: None });
     }
     let mut rows = VecDeque::with_capacity(LOG_EXPLORER_ROW_CAP.min(8192));
@@ -7859,6 +7865,68 @@ fn log_record_matches(record: &Rec, query: &str, errors_only: bool) -> bool {
         || record.status.to_string().contains(&q)
 }
 
+
+fn wrap_log_text(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let mut lines = Vec::new();
+    let mut current = String::new();
+    let mut used = 0usize;
+    for ch in sanitize(text).chars() {
+        let cw = terminal::char_w(ch);
+        if used > 0 && used + cw > width {
+            lines.push(std::mem::take(&mut current));
+            used = 0;
+        }
+        current.push(ch);
+        used += cw;
+    }
+    if !current.is_empty() || lines.is_empty() {
+        lines.push(current);
+    }
+    lines
+}
+
+fn show_log_detail(term: &mut Term, record: &Rec, source_names: &[String]) {
+    let source = source_names.get(record.src as usize).map(|s| disp(s)).unwrap_or("?");
+    let title = format!(
+        "{} · {} · HTTP {} · {} {}",
+        fmt_ts_iso(record.ts), source, record.status, record.method, cut(&record.uri, 70)
+    );
+    let raw = record.raw.as_deref().unwrap_or("Originale Logzeile für diesen Eintrag nicht verfügbar.");
+    let mut scroll = 0usize;
+    loop {
+        term.resize();
+        let content = wrap_log_text(raw, term.cols.saturating_sub(4));
+        let body = term.rows.saturating_sub(5).max(1);
+        let max_scroll = content.len().saturating_sub(body);
+        scroll = scroll.min(max_scroll);
+        let mut lines = vec![
+            format!("{}{}LOG-DETAIL{}  {}", bold(), fg(C_ACCENT), rst(), title),
+            format!("{}Originale JSON-Logzeile · {} Zeilen{}",
+                fg(C_MUTED), content.len(), rst()),
+            format!("{}{}", fg(C_MUTED), "─".repeat(term.cols.saturating_sub(2))),
+        ];
+        lines.extend(content.iter().skip(scroll).take(body).cloned());
+        while lines.len() < term.rows.saturating_sub(1) { lines.push(String::new()); }
+        lines.push(format!(
+            "{} {} {} {}",
+            hint("↑↓", "scrollen"), hint("PgUp/PgDn", "Seite"),
+            hint("Home/End", "Anfang/Ende"), hint("q", "zurück")
+        ));
+        term.draw(&lines);
+        match term.read_key() {
+            Key::Up | Key::Char('k') => scroll = scroll.saturating_sub(1),
+            Key::Down | Key::Char('j') => scroll = (scroll + 1).min(max_scroll),
+            Key::PgUp => scroll = scroll.saturating_sub(body),
+            Key::PgDn => scroll = (scroll + body).min(max_scroll),
+            Key::Home => scroll = 0,
+            Key::End => scroll = max_scroll,
+            Key::Esc | Key::Char('q') | Key::Quit => break,
+            _ => {}
+        }
+    }
+}
+
 fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
     let Some(app) = pick_log_service(term, groups) else { return };
     let Some((since, range_label)) = pick_log_window(term) else { return };
@@ -7889,7 +7957,8 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
     let dropped = total.saturating_sub(rows.len() as u64);
     let mut tailers: Vec<Tailer> = Vec::new();
     let mut live = false;
-    let mut offset = 0usize;
+    let mut selected = rows.len().saturating_sub(1);
+    let mut follow_tail = true;
     let mut query = String::new();
     let mut editing_search = false;
     let mut errors_only = false;
@@ -7898,10 +7967,12 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
     loop {
         term.resize();
         if live && last_poll.elapsed() >= Duration::from_millis(150) {
+            let was_at_tail = follow_tail;
             for tailer in &mut tailers {
                 for line in tailer.poll() {
                     let mut live_audit = Audit::default();
-                    if let Some(record) = parse_line(&line, tailer.src, cfg.access_only, &mut live_audit) {
+                    if let Some(mut record) = parse_line(&line, tailer.src, cfg.access_only, &mut live_audit) {
+                        record.raw = Some(line.clone());
                         if cfg.filter.matches(&record) {
                             if rows.len() == LOG_EXPLORER_ROW_CAP { rows.pop_front(); }
                             rows.push_back(record);
@@ -7915,10 +7986,14 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
         let matched: Vec<&Rec> = rows.iter()
             .filter(|record| log_record_matches(record, &query, errors_only))
             .collect();
-        let body_rows = term.rows.saturating_sub(6).max(1);
-        let max_offset = matched.len().saturating_sub(body_rows);
-        offset = offset.min(max_offset);
-        let first = matched.len().saturating_sub(body_rows).saturating_sub(offset);
+        let body_rows = term.rows.saturating_sub(7).max(1);
+        if !matched.is_empty() {
+            selected = if live && follow_tail { matched.len() - 1 } else { selected.min(matched.len() - 1) };
+        } else {
+            selected = 0;
+        }
+        let max_start = matched.len().saturating_sub(body_rows);
+        let first = selected.saturating_sub(body_rows - 1).min(max_start);
         let mut lines = Vec::with_capacity(term.rows);
         lines.push(format!(
             "{}{}  LOG-EXPLORER{}  {}  {}{}",
@@ -7937,8 +8012,9 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
             rst()
         ));
         lines.push(format!("{}{}", fg(C_MUTED), print_header()));
-        for record in matched.iter().skip(first).take(body_rows) {
-            lines.push(fmt_row(record, &sel.names));
+        for (index, record) in matched.iter().enumerate().skip(first).take(body_rows) {
+            let marker = if index == selected { format!(\"{}›{}\", fg(C_ACCENT), rst()) } else { \" \".to_string() };
+            lines.push(format!(\"{}{}\", marker, fmt_row(record, &sel.names)));
         }
         while lines.len() < term.rows.saturating_sub(2) { lines.push(String::new()); }
         let footer = if editing_search {
@@ -7949,25 +8025,26 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
                 hint("↑↓", "scrollen"), hint("PgUp/PgDn", "Seite"), hint("/", "suchen"),
                 hint("e", if errors_only { "alle Status" } else { "nur Fehler" }),
                 hint("l", if live { "Live pausieren" } else { "Live starten" }),
-                hint("End", "zum Ende"), hint("q", "zurück")
+                hint("Enter", "Details"), hint("End", "zum Ende"), hint("q", "zurück")
             )
         };
         lines.push(footer);
         term.draw(&lines);
 
         match term.read_key() {
-            Key::Up | Key::Char('k') if !editing_search => offset = (offset + 1).min(max_offset),
-            Key::Down | Key::Char('j') if !editing_search => offset = offset.saturating_sub(1),
-            Key::PgUp if !editing_search => offset = (offset + body_rows).min(max_offset),
-            Key::PgDn if !editing_search => offset = offset.saturating_sub(body_rows),
-            Key::Home if !editing_search => offset = max_offset,
-            Key::End if !editing_search => offset = 0,
+            Key::Up | Key::Char('k') if !editing_search => { selected = selected.saturating_sub(1); follow_tail = false; }
+            Key::Down | Key::Char('j') if !editing_search => { selected = (selected + 1).min(matched.len().saturating_sub(1)); follow_tail = selected + 1 >= matched.len(); }
+            Key::PgUp if !editing_search => { selected = selected.saturating_sub(body_rows); follow_tail = false; }
+            Key::PgDn if !editing_search => { selected = (selected + body_rows).min(matched.len().saturating_sub(1)); follow_tail = selected + 1 >= matched.len(); }
+            Key::Home if !editing_search => { selected = 0; follow_tail = false; }
+            Key::End if !editing_search => { selected = matched.len().saturating_sub(1); follow_tail = true; }
+            Key::Enter if !editing_search && !matched.is_empty() => show_log_detail(term, matched[selected], &sel.names),
             Key::Char('/') if !editing_search => editing_search = true,
-            Key::Enter if editing_search => { editing_search = false; offset = 0; }
-            Key::Esc if editing_search => { editing_search = false; query.clear(); offset = 0; }
-            Key::Backspace if editing_search => { query.pop(); offset = 0; }
-            Key::Char(c) if editing_search && !c.is_control() => { query.push(c); offset = 0; }
-            Key::Char('e') if !editing_search => { errors_only = !errors_only; offset = 0; }
+            Key::Enter if editing_search => { editing_search = false; selected = matched.len().saturating_sub(1); follow_tail = true; }
+            Key::Esc if editing_search => { editing_search = false; query.clear(); selected = matched.len().saturating_sub(1); follow_tail = true; }
+            Key::Backspace if editing_search => { query.pop(); selected = matched.len().saturating_sub(1); follow_tail = true; }
+            Key::Char(c) if editing_search && !c.is_control() => { query.push(c); selected = matched.len().saturating_sub(1); follow_tail = true; }
+            Key::Char('e') if !editing_search => { errors_only = !errors_only; selected = matched.len().saturating_sub(1); follow_tail = true; }
             Key::Char('l') if !editing_search => {
                 live = !live;
                 if live && tailers.is_empty() {
@@ -8478,6 +8555,7 @@ mod tests {
             dur: 0.01,
             hidden: false,
             ctype: String::new(),
+            raw: None,
         }
     }
 
