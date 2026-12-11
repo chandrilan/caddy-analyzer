@@ -130,6 +130,10 @@ Log data can contain client IP addresses, request paths, usernames, hostnames, a
 
 See [SECURITY.md](SECURITY.md) for reporting and handling guidance.
 
+## License
+
+Caddy Analyzer is distributed under **GNU GPL v3.0 only**. See [LICENSE](LICENSE) for the complete terms. The software is provided without warranty.
+
 ## Development
 
 ```sh
