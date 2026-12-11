@@ -8,7 +8,7 @@ Caddy Analyzer is an operator-focused tool for investigating Caddy traffic and s
 
 ## Highlights
 
-- Reads strict UTF-8 JSON logs and gzip streams, including concatenated gzip members. JSON and DEFLATE handling use maintained ecosystem libraries.
+- Reads Caddy JSON access logs and gzip streams, including concatenated gzip members. JSON parsing rejects malformed JSON and trailing data. JSON and DEFLATE handling use maintained ecosystem libraries.
 - Processes log sources concurrently and merges records by timestamp.
 - Interactive terminal cockpit plus non-interactive CLI modes.
 - Filters by time, service, status, path, user, IP, and user agent.
