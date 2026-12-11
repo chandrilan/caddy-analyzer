@@ -5939,7 +5939,7 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         flt.no_207 = false;
         let mut streams: Vec<Stream> = Vec::new();
         for (src, files) in &sel.jobs {
-            let (tx, rx) = mpsc::channel::<Msg>();
+            let (tx, rx) = mpsc::sync_channel::<Msg>(WORKER_CHANNEL_CAP);
             spawn_worker(tx, *src, files.clone(), flt.clone(), access_only, false, false);
             streams.push(Stream { rx, pending: None, done: false, audit: None });
         }
@@ -7298,7 +7298,7 @@ fn load_sessions(
     let nfiles: usize = sel.jobs.iter().map(|(_, f)| f.len()).sum();
     let mut streams: Vec<Stream> = Vec::new();
     for (src, files) in &sel.jobs {
-        let (tx, rx) = mpsc::channel::<Msg>();
+        let (tx, rx) = mpsc::sync_channel::<Msg>(WORKER_CHANNEL_CAP);
         spawn_worker(tx, *src, files.clone(), filter.clone(), cfg.access_only, true, false);
         streams.push(Stream { rx, pending: None, done: false, audit: None });
     }
@@ -7908,7 +7908,7 @@ fn push_log_row(rows: &mut VecDeque<Rec>, raw_bytes: &mut usize, mut record: Rec
 fn load_log_window(cfg: &RunCfg, sel: &Selection) -> (VecDeque<Rec>, u64, Audit) {
     let mut streams: Vec<Stream> = Vec::with_capacity(sel.jobs.len());
     for (src, files) in &sel.jobs {
-        let (tx, rx) = mpsc::channel::<Msg>();
+        let (tx, rx) = mpsc::sync_channel::<Msg>(WORKER_CHANNEL_CAP);
         spawn_worker(tx, *src, files.clone(), cfg.filter.clone(), cfg.access_only, false, true);
         streams.push(Stream { rx, pending: None, done: false, audit: None });
     }
