@@ -1,6 +1,9 @@
 //! Terminal input, rendering primitives, and reusable interactive widgets.
 //! Application-specific screens are composed by the analyzer entry point.
-use super::*;
+use super::{
+    bg, bold, fg, rst, C_ACCENT, C_MUTED, C_OK, File, IsTerminal, Read, VecDeque, Write,
+    fs, io, Instant,
+};
 
 // ===========================================================================
 // Terminal-Framework (nur Standardbibliothek; Raw-Mode über `stty`)
