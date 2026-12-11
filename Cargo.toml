@@ -2,7 +2,7 @@
 name = "caddy-analyzer"
 version = "6.3.0"
 edition = "2021"
-rust-version = "1.70"
+rust-version = "1.85"
 description = "Fast Caddy JSON access-log analyzer with an interactive terminal UI and CLI"
 readme = "README.md"
 license = "GPL-3.0-only"
