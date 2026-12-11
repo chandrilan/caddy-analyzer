@@ -117,4 +117,4 @@ cargo test --locked
 cargo build --locked --release
 ```
 
-CI builds and tests on the declared minimum Rust version (1.70) and current stable Rust. See [CONTRIBUTING.md](CONTRIBUTING.md) for the change workflow.
+CI builds and tests on the declared minimum Rust version (1.85) and current stable Rust, on Linux and macOS. See [CONTRIBUTING.md](CONTRIBUTING.md) for the change workflow.
