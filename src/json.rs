@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 //! JSON value adapter backed by serde_json.
 //! Keeping the small application-facing enum avoids coupling log analysis to a parser API.
 #[derive(Debug, Clone)]
