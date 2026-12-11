@@ -95,10 +95,7 @@ impl Term {
             return k;
         }
         let mut buf = [0u8; 64];
-        let n = match self.tty.read(&mut buf) {
-            Ok(n) => n,
-            Err(_) => 0,
-        };
+        let n = self.tty.read(&mut buf).unwrap_or_default();
         if n == 0 {
             return Key::None;
         }
@@ -780,11 +777,10 @@ pub(super) fn run_tabs(
         } else {
             ((body_h * body_h) / total).max(1)
         };
-        let thumb_top = if max_scroll == 0 {
-            0
-        } else {
-            scroll[cur] * (body_h - thumb_h) / max_scroll
-        };
+        let thumb_top = scroll[cur]
+            .saturating_mul(body_h - thumb_h)
+            .checked_div(max_scroll)
+            .unwrap_or(0);
         for r in 0..body_h {
             let idx = scroll[cur] + r;
             let content = tabs[cur].lines.get(idx).cloned().unwrap_or_default();
@@ -802,11 +798,10 @@ pub(super) fn run_tabs(
             ));
         }
         // Fuß
-        let pct = if max_scroll == 0 {
-            100
-        } else {
-            scroll[cur] * 100 / max_scroll
-        };
+        let pct = scroll[cur]
+            .saturating_mul(100)
+            .checked_div(max_scroll)
+            .unwrap_or(100);
         let pos = format!(
             "{}{} {}–{} / {}  {:>3}% {}",
             fg(C_MUTED),
@@ -838,7 +833,7 @@ pub(super) fn run_tabs(
         let foot = if foot.is_empty() {
             let kv = vis_width(&keys);
             let pv = vis_width(&pos);
-            if kv + pv + 1 <= term.cols {
+            if kv + pv < term.cols {
                 format!("{}{}{}", keys, " ".repeat(term.cols - kv - pv), pos)
             } else {
                 keys.clone()
