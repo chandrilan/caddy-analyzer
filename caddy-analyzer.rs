@@ -9025,7 +9025,7 @@ mod tests {
         assert!(json_parse(b"{ kaputt").is_err());
         assert!(json_parse(b"{} trailing").is_err());
         assert!(json_parse(b"{}{}").is_err());
-        assert!(json_parse(b"{} \\n \\t").is_ok());
+        assert!(json_parse(b"{} \n \t").is_ok());
         assert!(json_parse_diag(b"{} trailing").is_err());
     }
 
