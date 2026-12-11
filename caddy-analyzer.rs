@@ -1,4 +1,5 @@
 #!/usr/bin/env rust
+#![forbid(unsafe_code)]
 // ============================================================================
 // Caddy Log Analyzer v6.3 (Rust)
 // ----------------------------------------------------------------------------
@@ -8794,6 +8795,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cli_rejects_non_finite_watchdog_window() {
+        let args = vec!["--watchdog-window".to_string(), "inf".to_string()];
+        assert!(cli(&args).is_err());
+    }
+
+    #[test]
+    fn cli_rejects_empty_log_directory_list() {
+        let args = vec!["--dirs".to_string(), String::new()];
+        assert!(cli(&args).is_err());
+    }
 
     #[test]
     fn int_format() {
