@@ -7797,7 +7797,8 @@ fn show_cli_help(term: &mut Term) {
 
 /// Hauptschleife des Cockpits. Rückgabe: false, wenn kein interaktives Terminal verfügbar ist.
 
-const LOG_EXPLORER_ROW_CAP: usize = 100_000;
+const LOG_EXPLORER_ROW_CAP: usize = 20_000;
+const LOG_EXPLORER_RAW_CAP_BYTES: usize = 32 * 1024 * 1024;
 const WORKER_CHANNEL_CAP: usize = 512;
 
 fn pick_log_service(term: &mut Term, groups: &[Group]) -> Option<AppSel> {
@@ -7846,6 +7847,64 @@ fn pick_log_window(term: &mut Term) -> Option<(Option<f64>, String)> {
     })
 }
 
+fn truncate_log_field(value: &mut String, max_bytes: usize) {
+    if value.len() <= max_bytes {
+        return;
+    }
+    let boundary = value
+        .char_indices()
+        .take_while(|(start, ch)| start + ch.len_utf8() <= max_bytes)
+        .map(|(start, ch)| start + ch.len_utf8())
+        .last()
+        .unwrap_or(0);
+    value.truncate(boundary);
+    value.push('…');
+}
+
+fn push_log_row(rows: &mut VecDeque<Rec>, raw_bytes: &mut usize, mut record: Rec) {
+    truncate_log_field(&mut record.method, 32);
+    truncate_log_field(&mut record.uri, 2_048);
+    truncate_log_field(&mut record.ip, 128);
+    truncate_log_field(&mut record.user, 128);
+    truncate_log_field(&mut record.ua, 512);
+    truncate_log_field(&mut record.ctype, 128);
+
+    if rows.len() == LOG_EXPLORER_ROW_CAP {
+        if let Some(oldest) = rows.pop_front() {
+            if let Some(raw) = oldest.raw {
+                *raw_bytes = raw_bytes.saturating_sub(raw.len());
+            }
+        }
+    }
+
+    let mut incoming = record.raw.as_ref().map_or(0, String::len);
+    if incoming > LOG_EXPLORER_RAW_CAP_BYTES {
+        record.raw = None;
+        incoming = 0;
+    }
+    while raw_bytes.saturating_add(incoming) > LOG_EXPLORER_RAW_CAP_BYTES {
+        let mut released = 0usize;
+        for old in rows.iter_mut() {
+            if let Some(raw) = old.raw.take() {
+                released = released.saturating_add(raw.len());
+                if raw_bytes.saturating_sub(released).saturating_add(incoming)
+                    <= LOG_EXPLORER_RAW_CAP_BYTES
+                {
+                    break;
+                }
+            }
+        }
+        *raw_bytes = raw_bytes.saturating_sub(released);
+        if released == 0 {
+            record.raw = None;
+            incoming = 0;
+            break;
+        }
+    }
+    *raw_bytes = raw_bytes.saturating_add(incoming);
+    rows.push_back(record);
+}
+
 fn load_log_window(cfg: &RunCfg, sel: &Selection) -> (VecDeque<Rec>, u64, Audit) {
     let mut streams: Vec<Stream> = Vec::with_capacity(sel.jobs.len());
     for (src, files) in &sel.jobs {
@@ -7854,6 +7913,7 @@ fn load_log_window(cfg: &RunCfg, sel: &Selection) -> (VecDeque<Rec>, u64, Audit)
         streams.push(Stream { rx, pending: None, done: false, audit: None });
     }
     let mut rows = VecDeque::with_capacity(LOG_EXPLORER_ROW_CAP.min(8192));
+    let mut raw_bytes = 0usize;
     let mut total = 0u64;
     loop {
         let mut best: Option<usize> = None;
@@ -7877,10 +7937,7 @@ fn load_log_window(cfg: &RunCfg, sel: &Selection) -> (VecDeque<Rec>, u64, Audit)
         let Some(index) = best else { break };
         let record = streams[index].pending.take().expect("selected stream has a pending record");
         total = total.saturating_add(1);
-        if rows.len() == LOG_EXPLORER_ROW_CAP {
-            rows.pop_front();
-        }
-        rows.push_back(record);
+        push_log_row(&mut rows, &mut raw_bytes, record);
     }
     let mut audit = Audit::default();
     for stream in streams {
@@ -8007,6 +8064,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
         center("Bitte warten – große Logbestände können einen Moment benötigen.", term.cols),
     ]);
     let (mut rows, mut total, mut audit) = load_log_window(&cfg, &sel);
+    let mut raw_bytes = rows.iter().filter_map(|record| record.raw.as_ref()).map(String::len).sum();
     let mut tailers: Vec<Tailer> = Vec::new();
     let mut live = false;
     let mut selected = rows.len().saturating_sub(1);
@@ -8029,10 +8087,7 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
                         record.raw = Some(line.clone());
                         if cfg.filter.matches(&record) {
                             total = total.saturating_add(1);
-                            if rows.len() == LOG_EXPLORER_ROW_CAP {
-                                rows.pop_front();
-                            }
-                            rows.push_back(record);
+                            push_log_row(&mut rows, &mut raw_bytes, record);
                         }
                     }
                     audit.merge(live_audit);
