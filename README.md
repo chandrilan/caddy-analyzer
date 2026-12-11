@@ -4,7 +4,7 @@ A Rust application for analyzing Caddy JSON access logs and rotated `.log.gz` ar
 
 ## Highlights
 
-- Reads plain JSON logs and gzip streams, including concatenated gzip members.
+- Reads strict UTF-8 JSON logs and gzip streams, including concatenated gzip members. JSON and DEFLATE handling use maintained ecosystem libraries.
 - Processes log sources concurrently and merges records by timestamp.
 - Interactive terminal cockpit plus non-interactive CLI modes.
 - Filters by time, service, status, path, user, IP, and user agent.
@@ -16,7 +16,7 @@ A Rust application for analyzing Caddy JSON access logs and rotated `.log.gz` ar
 ## Requirements
 
 - Linux/Unix (terminal handling and file metadata use Unix APIs).
-- Rust 1.70 or newer.
+- Rust 1.85 or newer.
 
 ## Build and test
 
