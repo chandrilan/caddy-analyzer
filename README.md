@@ -91,12 +91,12 @@ Default log directories: `/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log`.
 
 The executable entry point is `src/main.rs`. Independent subsystems live under `src/`:
 
-- `src/json.rs` — bounded JSON parser and JSON value representation.
+- `src/json.rs` — strict JSON parsing through `serde_json`, adapted to the analyzer's compact value model.
 - `src/time.rs` — UTC timestamp parsing, conversion, and formatting.
-- `src/gzip.rs` — streaming gzip/DEFLATE decoder with CRC32 and concatenated-member support.
+- `src/gzip.rs` — streaming, checksum-validating multi-member gzip decoder through `flate2`.
 - `src/terminal.rs` — terminal input, rendering primitives, and reusable interactive widgets.
 
-The main file owns the application pipeline, Caddy record model, aggregation, forensic analysis, exports, CLI, and screen composition. Parsing, time handling, compression, and terminal mechanics now have separate module boundaries. The remaining pipeline is intentionally kept together until its data interfaces can be separated and tested independently; splitting tightly coupled internals mechanically would make the program harder to maintain rather than easier.
+`src/main.rs` composes the application pipeline, Caddy record model, aggregation, forensic analysis, exports, CLI, and screens. JSON, gzip, time, and terminal primitives are isolated behind small module interfaces. The remaining analysis pipeline is intentionally kept cohesive until its data contracts can be extracted without creating unnecessary indirection.
 
 ## Privacy and operational safety
 
