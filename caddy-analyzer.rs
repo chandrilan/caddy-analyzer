@@ -32,8 +32,8 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, BufWriter, IsTerminal, Read, Seek, SeekFrom, Write};
-use std::path::PathBuf;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::OnceLock;
 use std::thread;
@@ -41,9 +41,9 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 
 #[path = "src/time.rs"]
 mod time;
-use time::{fmt_ts, fmt_ts_iso, now, parse_iso_ts, parse_since};
 #[cfg(test)]
 use time::{civil_from_days, days_from_civil};
+use time::{fmt_ts, fmt_ts_iso, now, parse_iso_ts, parse_since};
 #[path = "src/json.rs"]
 mod json;
 use json::{json_parse, json_parse_diag, Json};
@@ -52,17 +52,15 @@ mod gzip;
 use gzip::GzDecoder;
 #[path = "src/terminal.rs"]
 mod terminal;
-use terminal::{
-    center, checklist, chooser, hint, item, logo_lines, message_box, pad_right,
-    run_tabs, spinner, stacked_bar, strip_ansi, Item, Key, Tab,
-    TabsExit, Term,
-};
 #[cfg(test)]
 use terminal::{ansi_trunc, parse_keys, vis_width};
+use terminal::{
+    center, checklist, chooser, hint, item, logo_lines, message_box, pad_right, run_tabs, spinner,
+    stacked_bar, strip_ansi, Item, Key, Tab, TabsExit, Term,
+};
 
 const VERSION: &str = "6.3";
 const DEFAULT_DIRS: &str = "/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log";
-
 
 /// Create/truncate an output file with owner-only permissions (0600).
 /// Log exports and reputation data can contain client IPs, paths and usernames.
@@ -86,12 +84,16 @@ fn write_private_file(path: &str, contents: &[u8]) -> io::Result<()> {
             fs::create_dir_all(parent)?;
         }
     }
-    let name = target.file_name().and_then(|n| n.to_str()).unwrap_or("output");
+    let name = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("output");
     let nonce = std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let temporary = target.with_file_name(format!(".{}.{}.{}.tmp", name, std::process::id(), nonce));
+    let temporary =
+        target.with_file_name(format!(".{}.{}.{}.tmp", name, std::process::id(), nonce));
 
     let result = (|| {
         let mut file = fs::OpenOptions::new()
@@ -134,7 +136,9 @@ fn use_color() -> bool {
         let forced = std::env::var("FORCE_COLOR")
             .map(|v| !v.is_empty())
             .unwrap_or(false);
-        let off = std::env::var("NO_COLOR").map(|v| !v.is_empty()).unwrap_or(false);
+        let off = std::env::var("NO_COLOR")
+            .map(|v| !v.is_empty())
+            .unwrap_or(false);
         (io::stdout().is_terminal() || forced) && !off
     })
 }
@@ -156,11 +160,19 @@ fn bg(n: u32) -> String {
 }
 
 fn rst() -> &'static str {
-    if use_color() { "\x1b[0m" } else { "" }
+    if use_color() {
+        "\x1b[0m"
+    } else {
+        ""
+    }
 }
 
 fn bold() -> &'static str {
-    if use_color() { "\x1b[1m" } else { "" }
+    if use_color() {
+        "\x1b[1m"
+    } else {
+        ""
+    }
 }
 
 fn status_color(st: u16) -> String {
@@ -317,7 +329,13 @@ fn sanitize(s: &str) -> String {
         return s.to_string();
     }
     s.chars()
-        .map(|c| if (c as u32) < 0x20 || c as u32 == 0x7f { '·' } else { c })
+        .map(|c| {
+            if (c as u32) < 0x20 || c as u32 == 0x7f {
+                '·'
+            } else {
+                c
+            }
+        })
         .collect()
 }
 
@@ -506,7 +524,10 @@ fn parse_line(line: &str, src: u16, access_only: bool, audit: &mut Audit) -> Opt
     };
 
     let mut ctype = String::new();
-    if (status == 200 || status == 206) && size > 0 && sensitive_kind(&uri.split('?').next().unwrap_or("").to_lowercase()).is_some() {
+    if (status == 200 || status == 206)
+        && size > 0
+        && sensitive_kind(&uri.split('?').next().unwrap_or("").to_lowercase()).is_some()
+    {
         if let Some(h) = j.get("resp_headers").and_then(|h| h.get("Content-Type")) {
             let raw = match h {
                 Json::Arr(a) if !a.is_empty() => a[0].display_string(),
@@ -547,7 +568,11 @@ fn ip_kind_idx(ip: &str) -> usize {
         if l == "::1" || l == "::" || l.starts_with("::ffff:") {
             return 1;
         }
-        if l.starts_with("fe8") || l.starts_with("fe9") || l.starts_with("fea") || l.starts_with("feb") {
+        if l.starts_with("fe8")
+            || l.starts_with("fe9")
+            || l.starts_with("fea")
+            || l.starts_with("feb")
+        {
             return 1; // Link-Local
         }
         if l.starts_with("fc") || l.starts_with("fd") {
@@ -630,10 +655,24 @@ fn classify_client(ua: &str) -> &'static str {
     if has(&["networkingextension", "com.apple.", "remindd"]) {
         return "Apple Sync (iOS/macOS)";
     }
-    if has(&["schildichat", "element x", "element nightly", "element/", "matrix-rust-sdk"]) {
+    if has(&[
+        "schildichat",
+        "element x",
+        "element nightly",
+        "element/",
+        "matrix-rust-sdk",
+    ]) {
         return "Matrix-Apps";
     }
-    if has(&["synapse/", "tuwunel", "zendrite", "dendrite", "matrixroomssearch", "matrix.gateway", "conduit/"]) {
+    if has(&[
+        "synapse/",
+        "tuwunel",
+        "zendrite",
+        "dendrite",
+        "matrixroomssearch",
+        "matrix.gateway",
+        "conduit/",
+    ]) {
         return "Matrix-Server (Föderation)";
     }
     if has(&["wordpress", "jetpack"]) {
@@ -643,28 +682,91 @@ fn classify_client(ua: &str) -> &'static str {
         return "Push (UnifiedPush)";
     }
     if has(&[
-        "pentest", "websiphon", "l9explore", "l9tcpid", "detection probes", "cve-", "reconx", "zmap", "cgrab",
-        "security research", "security-auditor", "-probe", "public-key-research", "libredtail", "crusader-worker",
-        "wpnshell", "masscan", "synyapse", "nuclei", "sqlmap", "nikto", "dirbuster", "gobuster", "wfuzz", "ffuf",
-    ]) || u.starts_with("nday") || u.starts_with("hello world")
+        "pentest",
+        "websiphon",
+        "l9explore",
+        "l9tcpid",
+        "detection probes",
+        "cve-",
+        "reconx",
+        "zmap",
+        "cgrab",
+        "security research",
+        "security-auditor",
+        "-probe",
+        "public-key-research",
+        "libredtail",
+        "crusader-worker",
+        "wpnshell",
+        "masscan",
+        "synyapse",
+        "nuclei",
+        "sqlmap",
+        "nikto",
+        "dirbuster",
+        "gobuster",
+        "wfuzz",
+        "ffuf",
+    ]) || u.starts_with("nday")
+        || u.starts_with("hello world")
         || u.starts_with("hello, world")
     {
         return "Scanner / Pentest";
     }
     if has(&[
-        "facebookexternalhit", "googleother", "whatsapp", "feinler", "keywatch", "stablecat", "first-sight",
-        "ct-monitor", "googleassociationservice", "nameserver-checker", "domainextractor", "risikomonitor", "impressumsabgleich", "xenu", "gregarius", "web downloader", "uptime", "pingdom", "statuscake",
+        "facebookexternalhit",
+        "googleother",
+        "whatsapp",
+        "feinler",
+        "keywatch",
+        "stablecat",
+        "first-sight",
+        "ct-monitor",
+        "googleassociationservice",
+        "nameserver-checker",
+        "domainextractor",
+        "risikomonitor",
+        "impressumsabgleich",
+        "xenu",
+        "gregarius",
+        "web downloader",
+        "uptime",
+        "pingdom",
+        "statuscake",
     ]) {
         return "Bots / Crawler";
     }
     if has(&[
-        "ktor-client", "dart/", "dalvik", "org.tasks", "com.dreautall", "bitwarden", "immich", "antennapod",
-        "ampache", "saber/", "evolution/", "gnome-online-accounts", "libsoup", "polycom", "flutter", "home assistant", "homeassistant",
+        "ktor-client",
+        "dart/",
+        "dalvik",
+        "org.tasks",
+        "com.dreautall",
+        "bitwarden",
+        "immich",
+        "antennapod",
+        "ampache",
+        "saber/",
+        "evolution/",
+        "gnome-online-accounts",
+        "libsoup",
+        "polycom",
+        "flutter",
+        "home assistant",
+        "homeassistant",
     ]) {
         return "Apps (Mobil & Desktop)";
     }
-    if has(&["apachebench", "fasthttp", "node-fetch", "node.js", "axios", "guzzlehttp", "scrapy", "lavf"])
-        || u == "node"
+    if has(&[
+        "apachebench",
+        "fasthttp",
+        "node-fetch",
+        "node.js",
+        "axios",
+        "guzzlehttp",
+        "scrapy",
+        "lavf",
+    ]) || u == "node"
     {
         return "Skripte / Tools";
     }
@@ -942,7 +1044,10 @@ fn describe_filters(f: &Filter) -> String {
             } else {
                 parts.push(format!(
                     "Status {}",
-                    list.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",")
+                    list.iter()
+                        .map(|c| c.to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
                 ));
             }
         }
@@ -993,7 +1098,14 @@ struct SourceStat {
 
 impl SourceStat {
     fn new() -> SourceStat {
-        SourceStat { n: 0, bytes: 0, e4: 0, e5: 0, ips: HashSet::new(), durs: Vec::new() }
+        SourceStat {
+            n: 0,
+            bytes: 0,
+            e4: 0,
+            e5: 0,
+            ips: HashSet::new(),
+            durs: Vec::new(),
+        }
     }
 }
 
@@ -1100,7 +1212,11 @@ impl Stats {
         *self.methods.entry(r.method.clone()).or_insert(0) += 1;
         self.bytes_out += r.size;
         self.bytes_in += r.bytes_in;
-        let total_secs = if ts.is_finite() && ts >= 0.0 { ts.floor() as i64 } else { 0 };
+        let total_secs = if ts.is_finite() && ts >= 0.0 {
+            ts.floor() as i64
+        } else {
+            0
+        };
         let m = total_secs.div_euclid(60);
         *self.minutes.entry(m).or_insert(0) += 1;
         let err = st >= 400;
@@ -1114,7 +1230,10 @@ impl Stats {
         self.heat[w][h] += 1;
 
         if self.ips.len() < CAP || self.ips.contains_key(&r.ip) {
-            let e = self.ips.entry(r.ip.clone()).or_insert(IpAgg { n: 0, err: 0 });
+            let e = self
+                .ips
+                .entry(r.ip.clone())
+                .or_insert(IpAgg { n: 0, err: 0 });
             e.n += 1;
             if err {
                 e.err += 1;
@@ -1168,7 +1287,10 @@ impl Stats {
         if is_scan_req(&lower_path, &r.ua) {
             self.scan_total += 1;
             if self.scan.len() < CAP || self.scan.contains_key(&r.ip) {
-                let e = self.scan.entry(r.ip.clone()).or_insert((0, path.to_string()));
+                let e = self
+                    .scan
+                    .entry(r.ip.clone())
+                    .or_insert((0, path.to_string()));
                 e.0 += 1;
             } else {
                 self.capped = true;
@@ -1333,7 +1455,9 @@ fn timeline(st: &Stats, width: usize) -> Vec<String> {
     let last_m = st.minutes.keys().copied().max().unwrap_or(0);
     let span = (last_m - first_m + 1).max(1);
     let target = std::cmp::max(20, std::cmp::min(width.saturating_sub(18), 90));
-    let steps = [1usize, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, 43200];
+    let steps = [
+        1usize, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, 43200,
+    ];
     let b = steps
         .iter()
         .copied()
@@ -1636,7 +1760,11 @@ fn insights(st: &Stats, srcs: &[String]) -> Vec<(&'static str, String)> {
         if rate > 0.05 {
             l.push((
                 "⚠️",
-                format!("Höchste 4xx/5xx-Quote: {} mit {:.1} %", disp(&srcs[i]), rate * 100.0),
+                format!(
+                    "Höchste 4xx/5xx-Quote: {} mit {:.1} %",
+                    disp(&srcs[i]),
+                    rate * 100.0
+                ),
             ));
         }
     }
@@ -1644,7 +1772,10 @@ fn insights(st: &Stats, srcs: &[String]) -> Vec<(&'static str, String)> {
     if e5 > 0 {
         l.push((
             "🔥",
-            format!("{} Server-Fehler (5xx) – Details unter 'Statuscodes'", fmt_int(e5)),
+            format!(
+                "{} Server-Fehler (5xx) – Details unter 'Statuscodes'",
+                fmt_int(e5)
+            ),
         ));
     }
     let t401: u64 = st.f401.values().sum();
@@ -1709,10 +1840,16 @@ fn balance_lines(st_n: u64, read: u64, audit: &Audit, srcs: &[String]) -> Vec<St
     let mut rows: Vec<(String, u64)> = Vec::new();
     rows.push(("Zeilen gelesen".to_string(), read));
     if audit.json > 0 {
-        rows.push(("− kein gültiges JSON / leere Zeilen".to_string(), audit.json));
+        rows.push((
+            "− kein gültiges JSON / leere Zeilen".to_string(),
+            audit.json,
+        ));
     }
     if audit.norequest > 0 {
-        rows.push(("− JSON ohne Request-Feld (Systemmeldungen)".to_string(), audit.norequest));
+        rows.push((
+            "− JSON ohne Request-Feld (Systemmeldungen)".to_string(),
+            audit.norequest,
+        ));
     }
     if audit.nonaccess > 0 {
         rows.push((
@@ -1734,8 +1871,11 @@ fn balance_lines(st_n: u64, read: u64, audit: &Audit, srcs: &[String]) -> Vec<St
         .map(|(label, n)| format!("  {:<62} {:>12}", label, fmt_int(*n)))
         .collect();
     if audit.nonaccess > 0 {
-        let mut items: Vec<(u16, u64)> =
-            audit.nonaccess_by_src.iter().map(|(k, v)| (*k, *v)).collect();
+        let mut items: Vec<(u16, u64)> = audit
+            .nonaccess_by_src
+            .iter()
+            .map(|(k, v)| (*k, *v))
+            .collect();
         items.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         let top: Vec<String> = items
             .iter()
@@ -1768,7 +1908,11 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     if st.n == 0 {
         out.push(String::new());
-        out.push(format!("{}Keine passenden Requests gefunden.{}", fg(C_WARN), rst()));
+        out.push(format!(
+            "{}Keine passenden Requests gefunden.{}",
+            fg(C_WARN),
+            rst()
+        ));
         out.extend(section("Lesebilanz", "🧾", width));
         out.extend(balance_lines(0, ctx.read_lines, ctx.audit, srcs));
         return out;
@@ -1777,7 +1921,12 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
     // --- Banner ---
     let title = "CADDY LOG DASHBOARD";
     out.push(String::new());
-    out.push(format!("{}╔{}╗{}", fg(C_ACCENT), "═".repeat(width - 2), rst()));
+    out.push(format!(
+        "{}╔{}╗{}",
+        fg(C_ACCENT),
+        "═".repeat(width - 2),
+        rst()
+    ));
     out.push(format!(
         "{}║{}  {}{}{}{}║{}",
         fg(C_ACCENT),
@@ -1788,7 +1937,12 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
         " ".repeat(width - 4 - title.chars().count()),
         fg(C_ACCENT)
     ));
-    out.push(format!("{}╚{}╝{}", fg(C_ACCENT), "═".repeat(width - 2), rst()));
+    out.push(format!(
+        "{}╚{}╝{}",
+        fg(C_ACCENT),
+        "═".repeat(width - 2),
+        rst()
+    ));
     let span_h = (st.last.unwrap_or(0.0) - st.first.unwrap_or(0.0)) / 3600.0;
     let span_txt = if span_h < 48.0 {
         format!("{:.1} Std.", span_h)
@@ -1819,7 +1973,11 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
     ));
 
     // --- Lesebilanz ---
-    out.extend(section("Lesebilanz (nichts geht unbemerkt verloren)", "🧾", width));
+    out.extend(section(
+        "Lesebilanz (nichts geht unbemerkt verloren)",
+        "🧾",
+        width,
+    ));
     out.extend(balance_lines(st.n, ctx.read_lines, ctx.audit, srcs));
 
     // --- Kennzahlen ---
@@ -1846,9 +2004,21 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
     out.extend(section("Kennzahlen", "📊", width));
     let items: Vec<(String, String, u32)> = vec![
         ("Requests".to_string(), fmt_int(st.n), C_ACCENT),
-        ("Eindeutige IPs".to_string(), fmt_int(st.ips.len() as u64), C_INFO),
-        ("Aktive Nutzer".to_string(), fmt_int(st.users.len() as u64), C_PURPLE),
-        ("Download (Antwort)".to_string(), fmt_bytes(st.bytes_out), C_OK),
+        (
+            "Eindeutige IPs".to_string(),
+            fmt_int(st.ips.len() as u64),
+            C_INFO,
+        ),
+        (
+            "Aktive Nutzer".to_string(),
+            fmt_int(st.users.len() as u64),
+            C_PURPLE,
+        ),
+        (
+            "Download (Antwort)".to_string(),
+            fmt_bytes(st.bytes_out),
+            C_OK,
+        ),
         ("Upload (Anfrage)".to_string(), fmt_bytes(st.bytes_in), C_OK),
         (
             "Client-Fehler 4xx".to_string(),
@@ -1970,7 +2140,12 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
         .take(10)
         .map(|(c, n)| format!("{}{}{}:{}", status_color(*c), c, rst(), fmt_int(*n)))
         .collect();
-    out.push(format!("  {}Top-Codes:{} {}", fg(C_MUTED), rst(), top_codes.join("  ")));
+    out.push(format!(
+        "  {}Top-Codes:{} {}",
+        fg(C_MUTED),
+        rst(),
+        top_codes.join("  ")
+    ));
     let mut methods_sorted: Vec<(String, u64)> =
         st.methods.iter().map(|(k, v)| (k.clone(), *v)).collect();
     methods_sorted.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -1979,7 +2154,12 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
         .take(6)
         .map(|(m, n)| format!("{}:{}", m, fmt_int(*n)))
         .collect();
-    out.push(format!("  {}Methoden: {} {}", fg(C_MUTED), rst(), top_m.join("  ")));
+    out.push(format!(
+        "  {}Methoden: {} {}",
+        fg(C_MUTED),
+        rst(),
+        top_m.join("  ")
+    ));
 
     // --- Sicherheit ---
     out.extend(section("Sicherheit", "🛡", width));
@@ -2031,8 +2211,11 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
             bold(),
             rst()
         ));
-        let mut scan_sorted: Vec<(String, (u64, String))> =
-            st.scan.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let mut scan_sorted: Vec<(String, (u64, String))> = st
+            .scan
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         scan_sorted.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         let items: Vec<(String, u64)> = scan_sorted
             .iter()
@@ -2076,7 +2259,11 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
     }
 
     // --- Clients ---
-    out.extend(section("Clients / Geräte (Schätzung anhand des User-Agents)", "📱", width));
+    out.extend(section(
+        "Clients / Geräte (Schätzung anhand des User-Agents)",
+        "📱",
+        width,
+    ));
     let mut clients_sorted: Vec<(&'static str, u64)> =
         st.clients.iter().map(|(k, v)| (*k, *v)).collect();
     clients_sorted.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
@@ -2110,7 +2297,11 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
         width,
     ));
     if st.users.is_empty() {
-        out.push(format!("  {}(keine Nutzer erkennbar){}", fg(C_MUTED), rst()));
+        out.push(format!(
+            "  {}(keine Nutzer erkennbar){}",
+            fg(C_MUTED),
+            rst()
+        ));
     } else {
         let users_sorted = top_n_str(&st.users, 10);
         out.extend(toplist(&users_sorted, st.n, 26, 30, C_INFO, None));
@@ -2118,8 +2309,7 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
 
     // --- IPs ---
     out.extend(section("Top IP-Adressen", "🌐", width));
-    let mut ips_sorted: Vec<(String, u64)> =
-        st.ips.iter().map(|(k, v)| (k.clone(), v.n)).collect();
+    let mut ips_sorted: Vec<(String, u64)> = st.ips.iter().map(|(k, v)| (k.clone(), v.n)).collect();
     ips_sorted.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let ip_items: Vec<(String, u64)> = ips_sorted.iter().take(10).cloned().collect();
     let iptag = |ip: &str| -> String {
@@ -2129,7 +2319,15 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
         let kind = if k == 0 || k == 1 { "intern" } else { "extern" };
         let col = if kind == "intern" { C_MUTED } else { C_INFO };
         let ecol = if e > 25.0 { C_BAD } else { C_MUTED };
-        format!("{}{:<6}{} {}{:4.0}% Fehler{}", fg(col), kind, rst(), fg(ecol), e, rst())
+        format!(
+            "{}{:<6}{} {}{:4.0}% Fehler{}",
+            fg(col),
+            kind,
+            rst(),
+            fg(ecol),
+            e,
+            rst()
+        )
     };
     out.extend(toplist(&ip_items, st.n, 39, 22, C_ACCENT, Some(&iptag)));
     let v4 = st.ip_kinds[0] + st.ip_kinds[2];
@@ -2144,7 +2342,11 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
 
     // --- Pfade ---
     let pw = std::cmp::max(30, width.saturating_sub(45));
-    out.extend(section("Top Endpunkte (erste 3 Pfad-Segmente)", "🧭", width));
+    out.extend(section(
+        "Top Endpunkte (erste 3 Pfad-Segmente)",
+        "🧭",
+        width,
+    ));
     let ep_sorted = top_n_str(&st.endpoints, 8);
     let ep_items: Vec<(String, u64)> = ep_sorted.iter().map(|(k, v)| (unquote(k), *v)).collect();
     out.extend(toplist(&ep_items, st.n, pw, 22, C_ACCENT, None));
@@ -2158,7 +2360,14 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
     let errp_sorted = top_n_str(&st.err_paths, 8);
     let errp_items: Vec<(String, u64)> =
         errp_sorted.iter().map(|(k, v)| (unquote(k), *v)).collect();
-    out.extend(toplist(&errp_items, std::cmp::max(1, errs), pw, 22, C_BAD, None));
+    out.extend(toplist(
+        &errp_items,
+        std::cmp::max(1, errs),
+        pw,
+        22,
+        C_BAD,
+        None,
+    ));
     if st.capped {
         out.push(format!(
             "  {}Hinweis: Pfad-Listen sind näherungsweise (Limit von {} verschiedenen Pfaden erreicht). Alle Zähler oben sind exakt.{}",
@@ -2240,7 +2449,11 @@ fn render(st: &Stats, ctx: &RenderCtx) -> Vec<String> {
         }
     }
     if !st.ws.is_empty() {
-        out.extend(section("Dauerverbindungen (WebSocket / Long-Polling)", "🔌", width));
+        out.extend(section(
+            "Dauerverbindungen (WebSocket / Long-Polling)",
+            "🔌",
+            width,
+        ));
         out.push(format!(
             "  {}Status 101, Matrix-/Talk-Long-Polling oder >1 Std. Dauer – bewusst offen gehalten, daher nicht bei den Antwortzeiten.{}",
             fg(C_MUTED),
@@ -2397,7 +2610,12 @@ fn discover(dirs: &[String]) -> Vec<Group> {
                 }
                 None => {
                     if gz {
-                        groups.push(Group { dir: d.clone(), app, arc: vec![path], cur: None });
+                        groups.push(Group {
+                            dir: d.clone(),
+                            app,
+                            arc: vec![path],
+                            cur: None,
+                        });
                     } else {
                         groups.push(Group {
                             dir: d.clone(),
@@ -2767,10 +2985,24 @@ impl ThreatDb {
             }
         }
         let known_before: HashSet<String> = entries.keys().cloned().collect();
-        ThreatDb { path: path.to_string(), entries, known_before, watermark }
+        ThreatDb {
+            path: path.to_string(),
+            entries,
+            known_before,
+            watermark,
+        }
     }
 
-    fn bump(&mut self, ip: &str, scan: u64, f401: u64, wp_fail: u64, noisy: u64, alerts: u64, now_ts: f64) {
+    fn bump(
+        &mut self,
+        ip: &str,
+        scan: u64,
+        f401: u64,
+        wp_fail: u64,
+        noisy: u64,
+        alerts: u64,
+        now_ts: f64,
+    ) {
         if scan == 0 && f401 == 0 && wp_fail == 0 && noisy == 0 && alerts == 0 {
             return;
         }
@@ -2793,7 +3025,11 @@ impl ThreatDb {
 
     fn save(&self) -> io::Result<()> {
         let mut out = String::from("{\n");
-        out.push_str(&format!("  \"_meta\": {{\"watermark\": {:.3}}}{}\n", self.watermark, if self.entries.is_empty() { "" } else { "," }));
+        out.push_str(&format!(
+            "  \"_meta\": {{\"watermark\": {:.3}}}{}\n",
+            self.watermark,
+            if self.entries.is_empty() { "" } else { "," }
+        ));
         let mut keys: Vec<&String> = self.entries.keys().collect();
         keys.sort();
         for (i, ip) in keys.iter().enumerate() {
@@ -2823,7 +3059,10 @@ impl ThreatDb {
     /// Neu seit dem letzten Lauf: Eintraege, die vorher noch nicht in der
     /// Datei standen.
     fn new_since_last_run(&self) -> usize {
-        self.entries.keys().filter(|ip| !self.known_before.contains(*ip)).count()
+        self.entries
+            .keys()
+            .filter(|ip| !self.known_before.contains(*ip))
+            .count()
     }
 }
 
@@ -2838,7 +3077,11 @@ struct OffenderAcc {
 
 impl OffenderAcc {
     fn new(watermark: f64) -> OffenderAcc {
-        OffenderAcc { watermark, max_ts: watermark, m: HashMap::new() }
+        OffenderAcc {
+            watermark,
+            max_ts: watermark,
+            m: HashMap::new(),
+        }
     }
 
     fn add(&mut self, r: &Rec) {
@@ -2872,7 +3115,11 @@ impl OffenderAcc {
     fn offenders(&self) -> HashMap<String, (u64, u64, u64, u64)> {
         let mut out = HashMap::new();
         for (ip, &(n, err, scan, f401, wp)) in &self.m {
-            let noisy = if n >= 20 && err as f64 / n as f64 >= 0.8 { err } else { 0 };
+            let noisy = if n >= 20 && err as f64 / n as f64 >= 0.8 {
+                err
+            } else {
+                0
+            };
             if scan > 0 || f401 > 0 || wp > 0 || noisy > 0 {
                 out.insert(ip.clone(), (scan, f401, wp, noisy));
             }
@@ -2881,7 +3128,12 @@ impl OffenderAcc {
     }
 }
 
-fn write_blocklist(path: &str, scored: &[(String, u64)], min_score: u64, source: &str) -> io::Result<usize> {
+fn write_blocklist(
+    path: &str,
+    scored: &[(String, u64)],
+    min_score: u64,
+    source: &str,
+) -> io::Result<usize> {
     let mut out = String::new();
     out.push_str(&format!(
         "# Caddy Log Analyzer - automatisch erzeugte Blockliste ({})\n",
@@ -2894,7 +3146,9 @@ fn write_blocklist(path: &str, scored: &[(String, u64)], min_score: u64, source:
     ));
     out.push_str("# Verwendung (Beispiele, VORHER PRUEFEN - niemals ungesehen scharf schalten):\n");
     out.push_str("#   nft: füge die Zeilen in ein 'set' mit 'elements = {' ... '}' ein\n");
-    out.push_str("#   ipset: xargs -a <datei> -I{} ipset add caddy-block {} (Set vorher anlegen)\n");
+    out.push_str(
+        "#   ipset: xargs -a <datei> -I{} ipset add caddy-block {} (Set vorher anlegen)\n",
+    );
     out.push_str("#   Caddy: @blocked remote_ip <jede Zeile, leerzeichengetrennt>\n");
     let mut n = 0usize;
     for (ip, score) in scored {
@@ -2949,7 +3203,10 @@ fn apply_threat_tracking(cfg: &RunCfg, acc: &OffenderAcc, db: Option<ThreatDb>) 
             }
             Err(e) => lines.push(format!(
                 "  {}Warnung: Bedrohungs-Gedächtnis konnte nicht gespeichert werden ({}): {}{}",
-                fg(C_WARN), db.path, e, rst()
+                fg(C_WARN),
+                db.path,
+                e,
+                rst()
             )),
         }
     }
@@ -2958,8 +3215,11 @@ fn apply_threat_tracking(cfg: &RunCfg, acc: &OffenderAcc, db: Option<ThreatDb>) 
         // Score bevorzugt aus dem (ggf. gerade aktualisierten) Gedaechtnis,
         // sonst nur aus diesem einen Lauf.
         let scored: Vec<(String, u64)> = if let Some(db) = &db {
-            let mut v: Vec<(String, u64)> =
-                db.entries.iter().map(|(ip, e)| (ip.clone(), e.score())).collect();
+            let mut v: Vec<(String, u64)> = db
+                .entries
+                .iter()
+                .map(|(ip, e)| (ip.clone(), e.score()))
+                .collect();
             v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
             v
         } else {
@@ -2981,15 +3241,26 @@ fn apply_threat_tracking(cfg: &RunCfg, acc: &OffenderAcc, db: Option<ThreatDb>) 
             v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
             v
         };
-        let source = if db.is_some() { "Bedrohungs-Gedächtnis" } else { "nur dieser Lauf" };
+        let source = if db.is_some() {
+            "Bedrohungs-Gedächtnis"
+        } else {
+            "nur dieser Lauf"
+        };
         match write_blocklist(path, &scored, cfg.blocklist_min_score, source) {
             Ok(n) => lines.push(format!(
                 "  {}Blockliste:{} {} IP(s) mit Score ≥ {} nach {} geschrieben",
-                fg(C_MUTED), rst(), fmt_int(n as u64), cfg.blocklist_min_score, path
+                fg(C_MUTED),
+                rst(),
+                fmt_int(n as u64),
+                cfg.blocklist_min_score,
+                path
             )),
             Err(e) => lines.push(format!(
                 "  {}Warnung: Blockliste konnte nicht geschrieben werden ({}): {}{}",
-                fg(C_WARN), path, e, rst()
+                fg(C_WARN),
+                path,
+                e,
+                rst()
             )),
         }
     }
@@ -3044,7 +3315,7 @@ const STREAK_MAX_SPAN: f64 = 900.0; // Serie muss innerhalb dieser Zeit passiert
 #[derive(Clone)]
 struct Exposed {
     hits: u64,
-    sizes: Vec<u64>,                         // verschiedene Antwortgrößen (max. 8)
+    sizes: Vec<u64>,                        // verschiedene Antwortgrößen (max. 8)
     examples: Vec<(String, u16, u64, u16)>, // Pfad, Status, Größe, Quelle
     first_ts: f64,
     pats: Vec<&'static str>, // getroffene Muster (max. 4)
@@ -3056,7 +3327,11 @@ struct Exposed {
 impl Exposed {
     /// Alle beobachteten Antworten sind HTML: typisch für SPA/Soft-404, keine echte Datei.
     fn html_only(&self) -> bool {
-        !self.ctypes.is_empty() && self.ctypes.iter().all(|c| c == "text/html" || c == "application/xhtml+xml")
+        !self.ctypes.is_empty()
+            && self
+                .ctypes
+                .iter()
+                .all(|c| c == "text/html" || c == "application/xhtml+xml")
     }
     fn catch_all(&self) -> bool {
         (self.hits >= 3 && self.sizes.len() == 1) || self.html_only()
@@ -3201,7 +3476,11 @@ impl Forensics {
     }
 
     fn add(&mut self, r: &Rec) {
-        let total = if r.ts.is_finite() && r.ts >= 0.0 { r.ts.floor() as i64 } else { 0 };
+        let total = if r.ts.is_finite() && r.ts >= 0.0 {
+            r.ts.floor() as i64
+        } else {
+            0
+        };
         let hour = total.div_euclid(3600);
 
         // Schwergewichte je Stunde (Misra-Gries, Näherung) – nur für Records, die
@@ -3231,7 +3510,11 @@ impl Forensics {
         let lp = path.to_lowercase();
 
         // Sensible Pfade mit Erfolgsantwort
-        let kind = if (r.status == 200 || r.status == 206) && r.size > 0 { sensitive_kind(&lp) } else { None };
+        let kind = if (r.status == 200 || r.status == 206) && r.size > 0 {
+            sensitive_kind(&lp)
+        } else {
+            None
+        };
         if let Some(kind) = kind {
             if self.exposed.len() < CAP || self.exposed.contains_key(&r.ip) {
                 let e = self.exposed.entry(r.ip.clone()).or_insert(Exposed {
@@ -3279,15 +3562,20 @@ impl Forensics {
         if r.method == "POST" && lp.contains("wp-login.php") {
             if r.status == 200 {
                 self.bump_streak(r, 1);
-            } else if (r.status == 302 || r.status == 303) && self.streak_ips.contains(r.ip.as_str()) {
+            } else if (r.status == 302 || r.status == 303)
+                && self.streak_ips.contains(r.ip.as_str())
+            {
                 self.resolve_streak(r, 1, LOGIN_STREAK_WP, "wp-login-Serie, dann Weiterleitung");
             }
         }
     }
 
     fn findings(&self, st: &Stats) -> FoFindings {
-        let mut exposed: Vec<(String, Exposed)> =
-            self.exposed.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let mut exposed: Vec<(String, Exposed)> = self
+            .exposed
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         exposed.sort_by(|a, b| b.1.hits.cmp(&a.1.hits).then(a.0.cmp(&b.0)));
         exposed.truncate(10);
 
@@ -3297,7 +3585,13 @@ impl Forensics {
 
         let (anomalies, anomaly_note) = self.find_anomalies(st);
         let flagged_hours = anomalies.iter().map(|a| a.hour).collect();
-        FoFindings { exposed, breakins, anomalies, anomaly_note, flagged_hours }
+        FoFindings {
+            exposed,
+            breakins,
+            anomalies,
+            anomaly_note,
+            flagged_hours,
+        }
     }
 
     fn find_anomalies(&self, st: &Stats) -> (Vec<Anomaly>, Option<&'static str>) {
@@ -3307,7 +3601,10 @@ impl Forensics {
         };
         let nh = cnt.len();
         if nh < 48 {
-            return (Vec::new(), Some("weniger als 48 Stunden Daten – keine belastbare Basislinie"));
+            return (
+                Vec::new(),
+                Some("weniger als 48 Stunden Daten – keine belastbare Basislinie"),
+            );
         }
         // Basislinie aus den inneren Stunden (erste/letzte sind meist angebrochen)
         let mut slots: Vec<Vec<f64>> = vec![Vec::new(); 24];
@@ -3329,7 +3626,13 @@ impl Forensics {
         let (gm, gs) = robust_baseline(&all);
         let base: Vec<(f64, f64)> = slots
             .iter()
-            .map(|v| if v.len() >= 5 { robust_baseline(v) } else { (gm, gs) })
+            .map(|v| {
+                if v.len() >= 5 {
+                    robust_baseline(v)
+                } else {
+                    (gm, gs)
+                }
+            })
             .collect();
 
         let mut out: Vec<Anomaly> = Vec::new();
@@ -3348,13 +3651,22 @@ impl Forensics {
                         .filter(|(_, c)| **c > 0)
                         .map(|(i, c)| (i as u16, *c))
                 });
-                out.push(Anomaly { hour, count: cnt[i], expected: m, errs: errs[i], top, src });
+                out.push(Anomaly {
+                    hour,
+                    count: cnt[i],
+                    expected: m,
+                    errs: errs[i],
+                    top,
+                    src,
+                });
             }
         }
         out.sort_by(|a, b| {
             let fa = a.count as f64 / a.expected.max(1.0);
             let fb = b.count as f64 / b.expected.max(1.0);
-            fb.partial_cmp(&fa).unwrap_or(std::cmp::Ordering::Equal).then(a.hour.cmp(&b.hour))
+            fb.partial_cmp(&fa)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.hour.cmp(&b.hour))
         });
         out.truncate(8);
         (out, None)
@@ -3370,15 +3682,25 @@ fn fmt_factor(x: f64) -> String {
 }
 
 fn src_name(srcs: &[String], i: u16) -> String {
-    srcs.get(i as usize).map(|s| disp(s).to_string()).unwrap_or_else(|| "?".to_string())
+    srcs.get(i as usize)
+        .map(|s| disp(s).to_string())
+        .unwrap_or_else(|| "?".to_string())
 }
 
 fn fo_console(f: &FoFindings, srcs: &[String]) -> Vec<String> {
     let mut l: Vec<String> = Vec::new();
 
-    l.push(format!("  {}Sensible Pfade mit Erfolgsantwort{} (.env, .git, wp-config, Traversal, SQL-Dumps …)", bold(), rst()));
+    l.push(format!(
+        "  {}Sensible Pfade mit Erfolgsantwort{} (.env, .git, wp-config, Traversal, SQL-Dumps …)",
+        bold(),
+        rst()
+    ));
     if f.exposed.is_empty() {
-        l.push(format!("    {}✓ keine – kein Scanner hat eine sensible Datei ausgeliefert bekommen{}", fg(C_OK), rst()));
+        l.push(format!(
+            "    {}✓ keine – kein Scanner hat eine sensible Datei ausgeliefert bekommen{}",
+            fg(C_OK),
+            rst()
+        ));
     } else {
         l.push(format!(
             "    {}⚠ {} IP(s) bekamen 2xx auf sensible Pfade – prüfen, ob die Datei wirklich existiert:{}",
@@ -3386,17 +3708,46 @@ fn fo_console(f: &FoFindings, srcs: &[String]) -> Vec<String> {
         ));
         for (ip, e) in &f.exposed {
             let note = if e.html_only() {
-                format!(" {}(Antwort ist HTML → Soft-404/SPA, keine echte Datei){}", fg(C_OK), rst())
+                format!(
+                    " {}(Antwort ist HTML → Soft-404/SPA, keine echte Datei){}",
+                    fg(C_OK),
+                    rst()
+                )
             } else if e.hits >= 3 && e.sizes.len() == 1 {
-                format!(" {}(immer gleiche Größe → vermutlich Catch-all/SPA){}", fg(C_MUTED), rst())
+                format!(
+                    " {}(immer gleiche Größe → vermutlich Catch-all/SPA){}",
+                    fg(C_MUTED),
+                    rst()
+                )
             } else if !e.ctypes.is_empty() {
-                format!(" {}(Content-Type: {} → prüfen!){}", fg(C_BAD), e.ctypes.join(", "), rst())
+                format!(
+                    " {}(Content-Type: {} → prüfen!){}",
+                    fg(C_BAD),
+                    e.ctypes.join(", "),
+                    rst()
+                )
             } else {
                 String::new()
             };
-            l.push(format!("    {}{:<39}{} {:>4}×  seit {}{}", fg(C_WARN), ip, rst(), e.hits, fmt_ts(e.first_ts, false), note));
+            l.push(format!(
+                "    {}{:<39}{} {:>4}×  seit {}{}",
+                fg(C_WARN),
+                ip,
+                rst(),
+                e.hits,
+                fmt_ts(e.first_ts, false),
+                note
+            ));
             for (p, st, sz, s) in &e.examples {
-                l.push(format!("        {}{} → {} ({}) [{}]{}", fg(C_MUTED), p, st, fmt_bytes(*sz), src_name(srcs, *s), rst()));
+                l.push(format!(
+                    "        {}{} → {} ({}) [{}]{}",
+                    fg(C_MUTED),
+                    p,
+                    st,
+                    fmt_bytes(*sz),
+                    src_name(srcs, *s),
+                    rst()
+                ));
             }
         }
     }
@@ -3410,7 +3761,14 @@ fn fo_console(f: &FoFindings, srcs: &[String]) -> Vec<String> {
         for b in &f.breakins {
             l.push(format!(
                 "    {}  {}{:<39} {} [{}] {}× fehlgeschlagen → {} (User: {})",
-                fg(C_MUTED), rst(), b.ip, fmt_ts(b.ts, true), src_name(srcs, b.src), b.fails, b.kind, b.user
+                fg(C_MUTED),
+                rst(),
+                b.ip,
+                fmt_ts(b.ts, true),
+                src_name(srcs, b.src),
+                b.fails,
+                b.kind,
+                b.user
             ));
         }
     }
@@ -3418,26 +3776,56 @@ fn fo_console(f: &FoFindings, srcs: &[String]) -> Vec<String> {
     l.push(String::new());
     l.push(format!("  {}Verkehrsspitzen{} (Abweichung von der Basislinie derselben Tageszeit, robust per Median/MAD)", bold(), rst()));
     if let Some(note) = f.anomaly_note {
-        l.push(format!("    {}– nicht berechenbar: {}{}", fg(C_MUTED), note, rst()));
+        l.push(format!(
+            "    {}– nicht berechenbar: {}{}",
+            fg(C_MUTED),
+            note,
+            rst()
+        ));
     } else if f.anomalies.is_empty() {
-        l.push(format!("    {}✓ keine ungewöhnlichen Stunden{}", fg(C_OK), rst()));
+        l.push(format!(
+            "    {}✓ keine ungewöhnlichen Stunden{}",
+            fg(C_OK),
+            rst()
+        ));
     } else {
         for a in &f.anomalies {
             let factor = a.count as f64 / a.expected.max(1.0);
             l.push(format!(
                 "    {}{}{} UTC  {}{} Req{} (erwartet ≈ {:.0}, {}), davon {} Fehler",
-                fg(C_WARN), fmt_ts(a.hour as f64 * 3600.0, false), rst(),
-                bold(), fmt_int(a.count), rst(), a.expected, fmt_factor(factor), fmt_int(a.errs)
+                fg(C_WARN),
+                fmt_ts(a.hour as f64 * 3600.0, false),
+                rst(),
+                bold(),
+                fmt_int(a.count),
+                rst(),
+                a.expected,
+                fmt_factor(factor),
+                fmt_int(a.errs)
             ));
             let mut who: Vec<String> = Vec::new();
             for (ip, n) in a.top.iter().take(3) {
                 who.push(format!("{} ≈{}", ip, fmt_int(*n)));
             }
-            let svc = a.src.map(|(s, n)| format!("; meist {} ({})", src_name(srcs, s), fmt_int(n))).unwrap_or_default();
+            let svc = a
+                .src
+                .map(|(s, n)| format!("; meist {} ({})", src_name(srcs, s), fmt_int(n)))
+                .unwrap_or_default();
             if who.is_empty() {
-                l.push(format!("      {}Verursacher: breit verteilt{}{}", fg(C_MUTED), svc, rst()));
+                l.push(format!(
+                    "      {}Verursacher: breit verteilt{}{}",
+                    fg(C_MUTED),
+                    svc,
+                    rst()
+                ));
             } else {
-                l.push(format!("      {}Hauptverursacher: {}{}{}", fg(C_MUTED), who.join(", "), svc, rst()));
+                l.push(format!(
+                    "      {}Hauptverursacher: {}{}{}",
+                    fg(C_MUTED),
+                    who.join(", "),
+                    svc,
+                    rst()
+                ));
             }
         }
     }
@@ -3555,7 +3943,10 @@ fn html_timeline(st: &Stats, fo: &FoFindings) -> String {
     let mut s = format!("<svg viewBox=\"0 0 {w} {hgt}\" width=\"100%\" role=\"img\" aria-label=\"Requests im Zeitverlauf\">");
     for k in 0..=3 {
         let y = tp + ph - ph * k as f64 / 3.0;
-        s.push_str(&format!("<line class=\"g\" x1=\"{lp}\" x2=\"{x2}\" y1=\"{y:.1}\" y2=\"{y:.1}\"/>", x2 = w - rp));
+        s.push_str(&format!(
+            "<line class=\"g\" x1=\"{lp}\" x2=\"{x2}\" y1=\"{y:.1}\" y2=\"{y:.1}\"/>",
+            x2 = w - rp
+        ));
         s.push_str(&format!(
             "<text x=\"{x}\" y=\"{y:.1}\" text-anchor=\"end\">{t}</text>",
             x = lp - 6.0,
@@ -3601,13 +3992,30 @@ fn html_timeline(st: &Stats, fo: &FoFindings) -> String {
     }
     let ticks = 6usize.min(nb);
     for k in 0..ticks {
-        let b = if ticks <= 1 { 0 } else { k * (nb - 1) / (ticks - 1) };
+        let b = if ticks <= 1 {
+            0
+        } else {
+            k * (nb - 1) / (ticks - 1)
+        };
         let ts = ((b0 + b as i64) * bh * 3600) as f64;
         let lab = fmt_ts(ts, false);
-        let lab = if daily { lab[..10].to_string() } else { lab[5..].to_string() };
+        let lab = if daily {
+            lab[..10].to_string()
+        } else {
+            lab[5..].to_string()
+        };
         let x = lp + b as f64 * bw + bw / 2.0;
-        let anchor = if k == 0 { "start" } else if k + 1 == ticks { "end" } else { "middle" };
-        s.push_str(&format!("<text x=\"{x:.1}\" y=\"{y}\" text-anchor=\"{anchor}\">{lab}</text>", y = hgt - 8.0));
+        let anchor = if k == 0 {
+            "start"
+        } else if k + 1 == ticks {
+            "end"
+        } else {
+            "middle"
+        };
+        s.push_str(&format!(
+            "<text x=\"{x:.1}\" y=\"{y}\" text-anchor=\"{anchor}\">{lab}</text>",
+            y = hgt - 8.0
+        ));
     }
     s.push_str("</svg>");
     s.push_str(&format!(
@@ -3637,14 +4045,25 @@ fn html_heatmap(st: &Stats) -> String {
     );
     for h in 0..24 {
         if h % 3 == 0 {
-            s.push_str(&format!("<text x=\"{x:.1}\" y=\"12\" text-anchor=\"middle\">{h:02}</text>", x = lx + h as f64 * cw + cw / 2.0));
+            s.push_str(&format!(
+                "<text x=\"{x:.1}\" y=\"12\" text-anchor=\"middle\">{h:02}</text>",
+                x = lx + h as f64 * cw + cw / 2.0
+            ));
         }
     }
     for w in 0..7 {
-        s.push_str(&format!("<text x=\"0\" y=\"{y:.1}\">{d}</text>", y = ty + w as f64 * ch + 16.0, d = WEEKDAYS[w]));
+        s.push_str(&format!(
+            "<text x=\"0\" y=\"{y:.1}\">{d}</text>",
+            y = ty + w as f64 * ch + 16.0,
+            d = WEEKDAYS[w]
+        ));
         for h in 0..24 {
             let v = avg[w][h];
-            let op = if v <= 0.0 { 0.05 } else { 0.12 + 0.88 * (v / mx) };
+            let op = if v <= 0.0 {
+                0.05
+            } else {
+                0.12 + 0.88 * (v / mx)
+            };
             s.push_str(&format!(
                 "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{cw}\" height=\"{ch}\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"{op:.2}\"><title>{d} {h:02}:00 UTC – Ø {v:.1} Req/h</title></rect>",
                 x = lx + h as f64 * cw + 1.0,
@@ -3697,15 +4116,38 @@ fn write_html_report(
         )
     };
     h.push_str("<div class=\"grid\">");
-    h.push_str(&card("Requests", &fmt_int(st.n), &format!("{} Quellen", srcs.len())));
+    h.push_str(&card(
+        "Requests",
+        &fmt_int(st.n),
+        &format!("{} Quellen", srcs.len()),
+    ));
     h.push_str(&card("Verschiedene IPs", &fmt_int(st.ips.len() as u64), ""));
-    h.push_str(&card("Daten raus", &fmt_bytes(st.bytes_out), &format!("rein: {}", fmt_bytes(st.bytes_in))));
+    h.push_str(&card(
+        "Daten raus",
+        &fmt_bytes(st.bytes_out),
+        &format!("rein: {}", fmt_bytes(st.bytes_in)),
+    ));
     h.push_str(&card(
         "Fehlerquote",
-        &format!("{:.1} %", if st.n > 0 { errn as f64 / st.n as f64 * 100.0 } else { 0.0 }),
-        &format!("4xx {} · 5xx {}", fmt_int(st.classes[4]), fmt_int(st.classes[5])),
+        &format!(
+            "{:.1} %",
+            if st.n > 0 {
+                errn as f64 / st.n as f64 * 100.0
+            } else {
+                0.0
+            }
+        ),
+        &format!(
+            "4xx {} · 5xx {}",
+            fmt_int(st.classes[4]),
+            fmt_int(st.classes[5])
+        ),
     ));
-    h.push_str(&card("Scan-Requests", &fmt_int(st.scan_total), &format!("von {} IPs", fmt_int(st.scan.len() as u64))));
+    h.push_str(&card(
+        "Scan-Requests",
+        &fmt_int(st.scan_total),
+        &format!("von {} IPs", fmt_int(st.scan.len() as u64)),
+    ));
     h.push_str(&card(
         "Findings",
         &fmt_int((fo.exposed.len() + fo.breakins.len() + fo.anomalies.len()) as u64),
@@ -3724,8 +4166,15 @@ fn write_html_report(
     // Status-Klassen als gestapelter Balken
     h.push_str("<h2>Statuscodes</h2><div class=\"panel\">");
     let total = st.n.max(1) as f64;
-    let cls_def = [(2usize, "2xx", "var(--ok)"), (3, "3xx", "var(--acc)"), (4, "4xx", "var(--warn)"), (5, "5xx", "var(--bad)")];
-    h.push_str("<svg viewBox=\"0 0 1100 44\" width=\"100%\" role=\"img\" aria-label=\"Statusklassen\">");
+    let cls_def = [
+        (2usize, "2xx", "var(--ok)"),
+        (3, "3xx", "var(--acc)"),
+        (4, "4xx", "var(--warn)"),
+        (5, "5xx", "var(--bad)"),
+    ];
+    h.push_str(
+        "<svg viewBox=\"0 0 1100 44\" width=\"100%\" role=\"img\" aria-label=\"Statusklassen\">",
+    );
     let mut x = 0.0f64;
     for (i, name, col) in cls_def.iter() {
         let wv = st.classes[*i] as f64 / total * 1100.0;
@@ -3735,7 +4184,12 @@ fn write_html_report(
                 n = name, c = fmt_int(st.classes[*i]), p = st.classes[*i] as f64 / total * 100.0, x = x, w = wv.max(0.5), col = col
             ));
             if wv > 40.0 {
-                h.push_str(&format!("<text x=\"{x:.1}\" y=\"41\" style=\"fill:var(--muted)\">{n} {p:.1}%</text>", x = x + 2.0, n = name, p = st.classes[*i] as f64 / total * 100.0));
+                h.push_str(&format!(
+                    "<text x=\"{x:.1}\" y=\"41\" style=\"fill:var(--muted)\">{n} {p:.1}%</text>",
+                    x = x + 2.0,
+                    n = name,
+                    p = st.classes[*i] as f64 / total * 100.0
+                ));
             }
         }
         x += wv;
@@ -3777,7 +4231,11 @@ fn write_html_report(
     let mut ips: Vec<(&String, &IpAgg)> = st.ips.iter().collect();
     ips.sort_by(|a, b| b.1.n.cmp(&a.1.n).then(a.0.cmp(b.0)));
     for (ip, a) in ips.iter().take(15) {
-        let rate = if a.n > 0 { a.err as f64 / a.n as f64 * 100.0 } else { 0.0 };
+        let rate = if a.n > 0 {
+            a.err as f64 / a.n as f64 * 100.0
+        } else {
+            0.0
+        };
         let scans = st.scan.get(*ip).map(|e| e.0).unwrap_or(0);
         h.push_str(&format!(
             "<tr><td><code>{}</code></td><td>{}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td><span class=\"bar{}\" style=\"width:{:.0}px\"></span> {:.0} %</td><td class=\"n {}\">{}</td></tr>",
@@ -3802,7 +4260,11 @@ fn write_html_report(
     h.push_str("</div><div class=\"panel\"><b>Häufigste Fehler (Status + Pfad)</b>");
     h.push_str(&html_bars(&sorted_pairs(&st.err_paths), 10));
     h.push_str("</div><div class=\"panel\"><b>Angreifer-Pfade (Scans)</b>");
-    let mut sc: Vec<(String, u64)> = st.scan.iter().map(|(ip, (n, p))| (format!("{}  {}", ip, p), *n)).collect();
+    let mut sc: Vec<(String, u64)> = st
+        .scan
+        .iter()
+        .map(|(ip, (n, p))| (format!("{}  {}", ip, p), *n))
+        .collect();
     sc.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     h.push_str(&html_bars(&sc, 10));
     h.push_str("</div></div>");
@@ -3814,11 +4276,24 @@ fn write_html_report(
     } else {
         h.push_str("<p class=\"bad\">⚠ IPs mit 2xx auf sensible Pfade – prüfen, ob die Datei wirklich existiert</p><table><tr><th>IP</th><th class=\"n\">Treffer</th><th>Beispiel</th></tr>");
         for (ip, e) in &fo.exposed {
-            let ex = e.examples.first().map(|x| format!("{} → {} ({})", x.0, x.1, fmt_bytes(x.2))).unwrap_or_default();
-            let note = if e.html_only() { " · Antwort ist HTML (Soft-404)" } else if e.hits >= 3 && e.sizes.len() == 1 { " · vermutlich Catch-all" } else { "" };
+            let ex = e
+                .examples
+                .first()
+                .map(|x| format!("{} → {} ({})", x.0, x.1, fmt_bytes(x.2)))
+                .unwrap_or_default();
+            let note = if e.html_only() {
+                " · Antwort ist HTML (Soft-404)"
+            } else if e.hits >= 3 && e.sizes.len() == 1 {
+                " · vermutlich Catch-all"
+            } else {
+                ""
+            };
             h.push_str(&format!(
                 "<tr><td><code>{}</code></td><td class=\"n\">{}</td><td>{}{}</td></tr>",
-                html_esc(ip), fmt_int(e.hits), html_esc(&ex), note
+                html_esc(ip),
+                fmt_int(e.hits),
+                html_esc(&ex),
+                note
             ));
         }
         h.push_str("</table>");
@@ -3838,13 +4313,21 @@ fn write_html_report(
     }
     h.push_str("</div></div><div class=\"panel\" style=\"margin-top:16px\"><b>Verkehrsspitzen</b>");
     if let Some(note) = fo.anomaly_note {
-        h.push_str(&format!("<p class=\"muted\">nicht berechenbar: {}</p>", html_esc(note)));
+        h.push_str(&format!(
+            "<p class=\"muted\">nicht berechenbar: {}</p>",
+            html_esc(note)
+        ));
     } else if fo.anomalies.is_empty() {
         h.push_str("<p class=\"ok\">✓ keine ungewöhnlichen Stunden</p>");
     } else {
         h.push_str("<table><tr><th>Stunde (UTC)</th><th class=\"n\">Requests</th><th class=\"n\">erwartet</th><th class=\"n\">Faktor</th><th class=\"n\">Fehler</th><th>Hauptverursacher</th><th>Dienst</th></tr>");
         for a in &fo.anomalies {
-            let who: Vec<String> = a.top.iter().take(3).map(|(ip, n)| format!("{} ≈{}", ip, fmt_int(*n))).collect();
+            let who: Vec<String> = a
+                .top
+                .iter()
+                .take(3)
+                .map(|(ip, n)| format!("{} ≈{}", ip, fmt_int(*n)))
+                .collect();
             h.push_str(&format!(
                 "<tr><td>{}</td><td class=\"n warn\">{}</td><td class=\"n\">{:.0}</td><td class=\"n\">{}</td><td class=\"n\">{}</td><td><code>{}</code></td><td>{}</td></tr>",
                 html_esc(&fmt_ts(a.hour as f64 * 3600.0, false)),
@@ -3862,7 +4345,10 @@ fn write_html_report(
 
     h.push_str(&format!(
         "<footer>Caddy Log Analyzer v{} · {} Zeilen gelesen in {:.1} s · erstellt {} UTC</footer>",
-        html_esc(VERSION), fmt_int(read_lines), elapsed, html_esc(&fmt_ts(now(), false))
+        html_esc(VERSION),
+        fmt_int(read_lines),
+        elapsed,
+        html_esc(&fmt_ts(now(), false))
     ));
     h.push_str("</main></body></html>\n");
     write_private_file(path, h.as_bytes())
@@ -3901,8 +4387,20 @@ fn run_analysis(cfg: &RunCfg, sel: &Selection) {
     let mut streams: Vec<Stream> = Vec::with_capacity(sel.jobs.len());
     for (src, files) in &sel.jobs {
         let (tx, rx) = mpsc::channel::<Msg>();
-        spawn_worker(tx, *src, files.clone(), filter.clone(), cfg.access_only, cfg.mode != 4);
-        streams.push(Stream { rx, pending: None, done: false, audit: None });
+        spawn_worker(
+            tx,
+            *src,
+            files.clone(),
+            filter.clone(),
+            cfg.access_only,
+            cfg.mode != 4,
+        );
+        streams.push(Stream {
+            rx,
+            pending: None,
+            done: false,
+            audit: None,
+        });
     }
 
     let rows_only = cfg.mode == 4;
@@ -3916,14 +4414,21 @@ fn run_analysis(cfg: &RunCfg, sel: &Selection) {
     let t0 = now();
     let mut count: u64 = 0;
 
-    let tdb = if rows_only { None } else { cfg.threat_db.as_ref().map(|p| ThreatDb::load(p)) };
+    let tdb = if rows_only {
+        None
+    } else {
+        cfg.threat_db.as_ref().map(|p| ThreatDb::load(p))
+    };
     let mut acc = OffenderAcc::new(tdb.as_ref().map_or(0.0, |d| d.watermark));
     let mut fo = Forensics::new(sel.names.len());
     let mut xw = match ExportWriters::open(&cfg.export_csv, &cfg.export_json) {
         Ok(w) => w,
         Err(e) => {
             eprintln!("Warnung: Export-Datei konnte nicht angelegt werden: {}", e);
-            ExportWriters { csv: None, json: None }
+            ExportWriters {
+                csv: None,
+                json: None,
+            }
         }
     };
 
@@ -3943,7 +4448,13 @@ fn run_analysis(cfg: &RunCfg, sel: &Selection) {
             if let Some(p) = streams[i].pending.as_ref() {
                 let better = match best {
                     None => true,
-                    Some(b) => p.ts < streams[b].pending.as_ref().map(|r| r.ts).unwrap_or(f64::MAX),
+                    Some(b) => {
+                        p.ts < streams[b]
+                            .pending
+                            .as_ref()
+                            .map(|r| r.ts)
+                            .unwrap_or(f64::MAX)
+                    }
                 };
                 if better {
                     best = Some(i);
@@ -4004,7 +4515,10 @@ fn run_analysis(cfg: &RunCfg, sel: &Selection) {
 
     xw.flush();
     if xw.is_active() {
-        println!("{}", export_summary_line(&cfg.export_csv, &cfg.export_json, count));
+        println!(
+            "{}",
+            export_summary_line(&cfg.export_csv, &cfg.export_json, count)
+        );
     }
 
     if rows_only {
@@ -4058,7 +4572,11 @@ fn run_analysis(cfg: &RunCfg, sel: &Selection) {
     }
     let findings = fo.findings(&stats);
     if stats.n > 0 {
-        for l in section("Forensik: Einbruchs-Indikatoren & Anomalien", "🔎", cfg.width) {
+        for l in section(
+            "Forensik: Einbruchs-Indikatoren & Anomalien",
+            "🔎",
+            cfg.width,
+        ) {
             emit_line(&mut o, &l);
         }
         for l in fo_console(&findings, &sel.names) {
@@ -4078,11 +4596,38 @@ fn run_analysis(cfg: &RunCfg, sel: &Selection) {
     }
     if let Some(p) = &cfg.html {
         if stats.n == 0 {
-            emit_line(&mut o, &format!("{}HTML-Report übersprungen: keine passenden Zeilen.{}", fg(C_WARN), rst()));
+            emit_line(
+                &mut o,
+                &format!(
+                    "{}HTML-Report übersprungen: keine passenden Zeilen.{}",
+                    fg(C_WARN),
+                    rst()
+                ),
+            );
         } else {
-            match write_html_report(p, &stats, &sel.names, &describe_filters(&cfg.filter), &findings, elapsed, audit.lines) {
-                Ok(()) => emit_line(&mut o, &format!("{}🌐 HTML-Report geschrieben: {}{}", fg(C_OK), p, rst())),
-                Err(e) => emit_line(&mut o, &format!("{}Warnung: HTML-Report konnte nicht geschrieben werden ({}): {}{}", fg(C_WARN), p, e, rst())),
+            match write_html_report(
+                p,
+                &stats,
+                &sel.names,
+                &describe_filters(&cfg.filter),
+                &findings,
+                elapsed,
+                audit.lines,
+            ) {
+                Ok(()) => emit_line(
+                    &mut o,
+                    &format!("{}🌐 HTML-Report geschrieben: {}{}", fg(C_OK), p, rst()),
+                ),
+                Err(e) => emit_line(
+                    &mut o,
+                    &format!(
+                        "{}Warnung: HTML-Report konnte nicht geschrieben werden ({}): {}{}",
+                        fg(C_WARN),
+                        p,
+                        e,
+                        rst()
+                    ),
+                ),
             }
         }
     }
@@ -4120,7 +4665,14 @@ struct Tailer {
 
 impl Tailer {
     fn new(path: PathBuf, src: u16) -> Tailer {
-        let mut t = Tailer { path, src, fh: None, offset: 0, ino: None, buf: Vec::new() };
+        let mut t = Tailer {
+            path,
+            src,
+            fh: None,
+            offset: 0,
+            ino: None,
+            buf: Vec::new(),
+        };
         t.open_at(true);
         t
     }
@@ -4222,14 +4774,22 @@ fn run_live(cfg: &RunCfg, sel: &Selection) {
     let wd_on = cfg.watchdog_threshold > 0;
     let mut wd_counts: HashMap<String, (u64, u64, f64)> = HashMap::new(); // ip -> (scan, 401, Fensterstart)
     let mut wd_quiet: HashMap<String, f64> = HashMap::new();
-    let mut tdb = if wd_on { cfg.threat_db.as_ref().map(|p| ThreatDb::load(p)) } else { None };
+    let mut tdb = if wd_on {
+        cfg.threat_db.as_ref().map(|p| ThreatDb::load(p))
+    } else {
+        None
+    };
     if wd_on {
         println!(
             "{}Watchdog aktiv: Alarm ab {} Scanner-/401-Treffern einer IP in {:.0}s{}{}",
             fg(C_MUTED),
             cfg.watchdog_threshold,
             cfg.watchdog_window,
-            if tdb.is_some() { " (Treffer werden im Bedrohungs-Gedächtnis gespeichert)" } else { "" },
+            if tdb.is_some() {
+                " (Treffer werden im Bedrohungs-Gedächtnis gespeichert)"
+            } else {
+                ""
+            },
             rst()
         );
     }
@@ -4347,7 +4907,11 @@ fn access_only_default() -> bool {
 
 fn resolve_width(flag: Option<usize>) -> usize {
     let w = flag
-        .or_else(|| std::env::var("COLUMNS").ok().and_then(|c| c.parse::<usize>().ok()))
+        .or_else(|| {
+            std::env::var("COLUMNS")
+                .ok()
+                .and_then(|c| c.parse::<usize>().ok())
+        })
         .unwrap_or(120);
     w.clamp(80, 130)
 }
@@ -4394,7 +4958,10 @@ fn menu(groups: &[Group]) -> RunCfg {
     let all_n = apps.len() + 1;
     let custom_n = apps.len() + 2;
     println!("  {:2}) Alle Logs (beide Ordner)", all_n);
-    println!("  {:2}) Eigener Suchbegriff (z. B. wp, matrix, authelia)", custom_n);
+    println!(
+        "  {:2}) Eigener Suchbegriff (z. B. wp, matrix, authelia)",
+        custom_n
+    );
     let choice = ask(
         &format!("Auswahl [1-{}] (Standard: {}): ", custom_n, default_app),
         &default_app.to_string(),
@@ -4530,7 +5097,10 @@ fn menu(groups: &[Group]) -> RunCfg {
     }
 
     println!();
-    filter.user = ask("Filter nach User (Freitext, z. B. finn, carl) [Enter = Alle]: ", "");
+    filter.user = ask(
+        "Filter nach User (Freitext, z. B. finn, carl) [Enter = Alle]: ",
+        "",
+    );
     filter.ip = ask("Filter nach IP-Adresse [Enter = Alle]: ", "");
 
     let mut limit = 0usize;
@@ -4544,7 +5114,10 @@ fn menu(groups: &[Group]) -> RunCfg {
 
     let mut html: Option<String> = None;
     if mode == 1 || mode == 3 {
-        let p = ask("\nHTML-Report mit Grafiken speichern? Dateiname [Enter = nein]: ", "");
+        let p = ask(
+            "\nHTML-Report mit Grafiken speichern? Dateiname [Enter = nein]: ",
+            "",
+        );
         if !p.is_empty() {
             html = Some(p);
         }
@@ -4562,7 +5135,9 @@ fn menu(groups: &[Group]) -> RunCfg {
         export_csv: None,
         export_json: None,
         html,
-        threat_db: std::env::var("CADDY_THREAT_DB").ok().filter(|v| !v.is_empty()),
+        threat_db: std::env::var("CADDY_THREAT_DB")
+            .ok()
+            .filter(|v| !v.is_empty()),
         blocklist: None,
         blocklist_min_score: 10,
         watchdog_threshold: 5,
@@ -4591,7 +5166,10 @@ fn print_help() {
     println!("  -a, --app <name|all>          Teil des Dienstnamens oder 'all' (Standard: all)");
     println!("      --no-archives             archivierte .log.gz ignorieren");
     println!("      --since <zeit>            z. B. 24h, 7d, 30d, 2w, 2026-10-01, '2026-10-01 12:00' (UTC)");
-    println!("      --dirs <p1:p2>            Log-Ordner (Standard CADDY_LOG_DIRS bzw. {})", DEFAULT_DIRS);
+    println!(
+        "      --dirs <p1:p2>            Log-Ordner (Standard CADDY_LOG_DIRS bzw. {})",
+        DEFAULT_DIRS
+    );
     println!();
     println!("FILTER");
     println!("  -s, --status <err|codes>      z. B. err, 401, 200,204");
@@ -4605,7 +5183,9 @@ fn print_help() {
     println!();
     println!("AUSGABE");
     println!("  -n, --limit <n>               Modus 1: letzte N Zeilen (0 = alle, Standard 200)");
-    println!("  -w, --width <spalten>         Dashboard-Breite (80-130, Standard 120 bzw. COLUMNS)");
+    println!(
+        "  -w, --width <spalten>         Dashboard-Breite (80-130, Standard 120 bzw. COLUMNS)"
+    );
     println!("  -i, --interactive             Menü erzwingen");
     println!("  -h, --help                    diese Hilfe");
     println!();
@@ -4615,18 +5195,28 @@ fn print_help() {
     println!("                                anonymer Bericht (nur Zahlen) -> caddy-selftest-report.txt");
     println!("      --html <datei>            Report als eine HTML-Datei mit Grafiken (Verlauf, Heatmap,");
     println!("                                Dienste, Top-IPs, Forensik); ohne JavaScript, offline lesbar");
-    println!("      --export-csv <datei>      alle passenden Zeilen als CSV (Excel, Grafana, pandas)");
+    println!(
+        "      --export-csv <datei>      alle passenden Zeilen als CSV (Excel, Grafana, pandas)"
+    );
     println!("      --export-json <datei>     alle passenden Zeilen als JSON Lines (jq, pandas)");
-    println!("      --threat-db <datei>       Bedrohungs-Gedächtnis: IP-Reputation über Läufe hinweg");
-    println!("                                (auch via CADDY_THREAT_DB); zeigt 'neu seit letztem Lauf'");
+    println!(
+        "      --threat-db <datei>       Bedrohungs-Gedächtnis: IP-Reputation über Läufe hinweg"
+    );
+    println!(
+        "                                (auch via CADDY_THREAT_DB); zeigt 'neu seit letztem Lauf'"
+    );
     println!("      --blocklist <datei>       Firewall-Blockliste schreiben (nutzt Gedächtnis, falls aktiv)");
     println!("      --blocklist-min-score <n> Mindest-Score für die Blockliste (Standard 10;");
     println!("                                Score = 3*Scanner-Treffer + 2*WP-Login-Fehler + 401er + Fehler-IPs)");
-    println!("      --watchdog <n>            Live-Modus: Alarm ab n Scanner-/401-Treffern einer IP");
+    println!(
+        "      --watchdog <n>            Live-Modus: Alarm ab n Scanner-/401-Treffern einer IP"
+    );
     println!("                                im Zeitfenster (Standard 5, 0 = aus)");
     println!("      --watchdog-window <sek>   Zeitfenster für den Watchdog (Standard 60)");
     println!("  Export und Gedächtnis funktionieren mit Modus 1, 3, 4 (Gedächtnis/Blockliste/HTML nicht in Modus 4).");
-    println!("  Forensik (sensible Pfade mit 2xx, Login nach Fehlversuchs-Serie, Verkehrsspitzen) läuft");
+    println!(
+        "  Forensik (sensible Pfade mit 2xx, Login nach Fehlversuchs-Serie, Verkehrsspitzen) läuft"
+    );
     println!("  in jedem Dashboard automatisch mit.");
     println!();
     println!("BEISPIELE");
@@ -4659,8 +5249,9 @@ fn cli(args: &[String]) -> Result<RunCfg, String> {
     let mut export_csv: Option<String> = None;
     let mut export_json: Option<String> = None;
     let mut html: Option<String> = None;
-    let mut threat_db: Option<String> =
-        std::env::var("CADDY_THREAT_DB").ok().filter(|v| !v.is_empty());
+    let mut threat_db: Option<String> = std::env::var("CADDY_THREAT_DB")
+        .ok()
+        .filter(|v| !v.is_empty());
     let mut blocklist: Option<String> = None;
     let mut blocklist_min_score: u64 = 10;
     let mut watchdog_threshold: u64 = 5;
@@ -4702,11 +5293,17 @@ fn cli(args: &[String]) -> Result<RunCfg, String> {
             "--all-entries" => all_entries = true,
             "-n" | "--limit" => {
                 let v = need(a.as_str(), &mut i, args)?;
-                limit = Some(v.parse::<usize>().map_err(|_| format!("ungültige Zeilenzahl '{}'", v))?);
+                limit = Some(
+                    v.parse::<usize>()
+                        .map_err(|_| format!("ungültige Zeilenzahl '{}'", v))?,
+                );
             }
             "-w" | "--width" => {
                 let v = need(a.as_str(), &mut i, args)?;
-                width = Some(v.parse::<usize>().map_err(|_| format!("ungültige Breite '{}'", v))?);
+                width = Some(
+                    v.parse::<usize>()
+                        .map_err(|_| format!("ungültige Breite '{}'", v))?,
+                );
             }
             "--export-csv" => export_csv = Some(need(a.as_str(), &mut i, args)?),
             "--html" => html = Some(need(a.as_str(), &mut i, args)?),
@@ -4715,13 +5312,15 @@ fn cli(args: &[String]) -> Result<RunCfg, String> {
             "--blocklist" => blocklist = Some(need(a.as_str(), &mut i, args)?),
             "--blocklist-min-score" => {
                 let v = need(a.as_str(), &mut i, args)?;
-                blocklist_min_score =
-                    v.parse::<u64>().map_err(|_| format!("ungültiger Score '{}'", v))?;
+                blocklist_min_score = v
+                    .parse::<u64>()
+                    .map_err(|_| format!("ungültiger Score '{}'", v))?;
             }
             "--watchdog" => {
                 let v = need(a.as_str(), &mut i, args)?;
-                watchdog_threshold =
-                    v.parse::<u64>().map_err(|_| format!("ungültiger Schwellwert '{}'", v))?;
+                watchdog_threshold = v
+                    .parse::<u64>()
+                    .map_err(|_| format!("ungültiger Schwellwert '{}'", v))?;
             }
             "--watchdog-window" => {
                 let v = need(a.as_str(), &mut i, args)?;
@@ -4752,8 +5351,8 @@ fn cli(args: &[String]) -> Result<RunCfg, String> {
         filter.since_label = label;
     }
     if let Some(spec) = status_spec {
-        filter.status =
-            parse_status_sel(&spec).ok_or_else(|| format!("ungültiger Status-Filter '{}'", spec))?;
+        filter.status = parse_status_sel(&spec)
+            .ok_or_else(|| format!("ungültiger Status-Filter '{}'", spec))?;
     }
     if let Some(spec) = path_spec {
         filter.path = match spec.as_str() {
@@ -4787,7 +5386,11 @@ fn cli(args: &[String]) -> Result<RunCfg, String> {
         limit: limit.unwrap_or(200),
         width: resolve_width(width),
         dirs: dirs.unwrap_or_else(default_dirs),
-        access_only: if all_entries { false } else { access_only_default() },
+        access_only: if all_entries {
+            false
+        } else {
+            access_only_default()
+        },
         app: app_sel,
         export_csv,
         export_json,
@@ -4898,7 +5501,11 @@ fn gzip_reference(path: &std::path::Path) -> Option<GzRef> {
         .spawn()
         .ok()?;
     let mut so = child.stdout.take()?;
-    let mut hr = HashRead { inner: &mut so, hash: FNV_START, bytes: 0 };
+    let mut hr = HashRead {
+        inner: &mut so,
+        hash: FNV_START,
+        bytes: 0,
+    };
     let mut buf = vec![0u8; 256 * 1024];
     loop {
         match hr.read(&mut buf) {
@@ -4909,7 +5516,12 @@ fn gzip_reference(path: &std::path::Path) -> Option<GzRef> {
     }
     let (h, b) = (hr.hash, hr.bytes);
     let st = child.wait().ok()?;
-    Some(GzRef { ok: st.success(), hash: h, bytes: b, secs: t.elapsed().as_secs_f64() })
+    Some(GzRef {
+        ok: st.success(),
+        hash: h,
+        bytes: b,
+        secs: t.elapsed().as_secs_f64(),
+    })
 }
 
 #[derive(Default)]
@@ -4989,18 +5601,41 @@ fn bad_line_shape(raw: &[u8], truncated: bool) -> String {
     format!(
         "Länge {} B, beginnt mit '{{': {}, endet mit '}}': {}, enthält NUL: {}, abgeschnitten: {}",
         raw.len(),
-        if t.first() == Some(&b'{') { "ja" } else { "nein" },
-        if t.last() == Some(&b'}') { "ja" } else { "nein" },
+        if t.first() == Some(&b'{') {
+            "ja"
+        } else {
+            "nein"
+        },
+        if t.last() == Some(&b'}') {
+            "ja"
+        } else {
+            "nein"
+        },
         if raw.contains(&0) { "ja" } else { "nein" },
         if truncated { "ja" } else { "nein" }
     )
 }
 
 const STD_METHODS: [&str; 18] = [
-    "GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH", "PROPFIND", "PROPPATCH", "MKCOL",
-    "COPY", "MOVE", "REPORT", "LOCK", "UNLOCK", "MKCALENDAR", "CONNECT", "TRACE",
+    "GET",
+    "POST",
+    "PUT",
+    "DELETE",
+    "HEAD",
+    "OPTIONS",
+    "PATCH",
+    "PROPFIND",
+    "PROPPATCH",
+    "MKCOL",
+    "COPY",
+    "MOVE",
+    "REPORT",
+    "LOCK",
+    "UNLOCK",
+    "MKCALENDAR",
+    "CONNECT",
+    "TRACE",
 ];
-
 
 /// Beschreibt die Abbruchstelle ohne Inhalt preiszugeben (nur Klasse des Zeichens).
 fn describe_pos(b: &[u8], pos: usize) -> String {
@@ -5117,7 +5752,12 @@ struct PyRes {
 /// Unabhaengige Referenz: Pythons eigener gzip- und JSON-Parser lesen dieselbe Datei.
 /// None = python3 nicht aufrufbar.
 fn py_reference(path: &std::path::Path, access_only: bool, want: &[u64]) -> Option<PyRes> {
-    let wantcsv = want.iter().take(10).map(|n| n.to_string()).collect::<Vec<_>>().join(",");
+    let wantcsv = want
+        .iter()
+        .take(10)
+        .map(|n| n.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
     let out = std::process::Command::new("python3")
         .arg("-I")
         .arg("-c")
@@ -5129,7 +5769,11 @@ fn py_reference(path: &std::path::Path, access_only: bool, want: &[u64]) -> Opti
         .output()
         .ok()?;
     let text = String::from_utf8_lossy(&out.stdout).to_string();
-    let mut res = PyRes { vals: HashMap::new(), diags: Vec::new(), error: None };
+    let mut res = PyRes {
+        vals: HashMap::new(),
+        diags: Vec::new(),
+        error: None,
+    };
     let mut got = false;
     for l in text.lines() {
         if let Some(rest) = l.strip_prefix("RESULT ") {
@@ -5188,7 +5832,10 @@ fn analyze_file(
     last_ts: &mut f64,
     access_only: bool,
 ) -> FileRep {
-    let mut rep = FileRep { id: id.to_string(), ..Default::default() };
+    let mut rep = FileRep {
+        id: id.to_string(),
+        ..Default::default()
+    };
     rep.gz = path.to_string_lossy().ends_with(".log.gz");
     rep.path = path.to_path_buf();
     rep.disk = path.metadata().map(|m| m.len()).unwrap_or(0);
@@ -5200,8 +5847,16 @@ fn analyze_file(
             return rep;
         }
     };
-    let inner: Box<dyn Read> = if rep.gz { Box::new(GzDecoder::new(fh)) } else { Box::new(fh) };
-    let hr = HashRead { inner, hash: FNV_START, bytes: 0 };
+    let inner: Box<dyn Read> = if rep.gz {
+        Box::new(GzDecoder::new(fh))
+    } else {
+        Box::new(fh)
+    };
+    let hr = HashRead {
+        inner,
+        hash: FNV_START,
+        bytes: 0,
+    };
     let mut br = BufReader::with_capacity(256 * 1024, hr);
     let mut raw: Vec<u8> = Vec::new();
     let mut audit = Audit::default();
@@ -5286,7 +5941,12 @@ fn analyze_file(
                             Err(p) => describe_pos(lossy.as_bytes(), p),
                             Ok(()) => "gültiges JSON, aber kein Objekt".to_string(),
                         };
-                        rep.bad_samples.push(format!("Zeile #{}: {} | Parser-Abbruch: {}", rep.lines, bad_line_shape(&raw, trunc), pos));
+                        rep.bad_samples.push(format!(
+                            "Zeile #{}: {} | Parser-Abbruch: {}",
+                            rep.lines,
+                            bad_line_shape(&raw, trunc),
+                            pos
+                        ));
                     }
                 }
             }
@@ -5306,7 +5966,12 @@ fn peak_rss_kb() -> Option<u64> {
     let s = fs::read_to_string("/proc/self/status").ok()?;
     for l in s.lines() {
         if let Some(rest) = l.strip_prefix("VmHWM:") {
-            return rest.trim().trim_end_matches("kB").trim().parse::<u64>().ok();
+            return rest
+                .trim()
+                .trim_end_matches("kB")
+                .trim()
+                .parse::<u64>()
+                .ok();
         }
     }
     None
@@ -5374,7 +6039,12 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         .arg("--version")
         .output()
         .ok()
-        .and_then(|o| String::from_utf8_lossy(&o.stdout).lines().next().map(|s| s.to_string()));
+        .and_then(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .next()
+                .map(|s| s.to_string())
+        });
     let pyv = if use_py {
         std::process::Command::new("python3")
             .arg("--version")
@@ -5385,8 +6055,13 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         None
     };
     match &pyv {
-        Some(v) => r.push(format!("JSON-Referenz: {} (eigener gzip- und JSON-Parser, unabhängig vom Tool)", v)),
-        None => r.push("JSON-Referenz: python3 nicht verfügbar bzw. mit --no-python abgeschaltet".to_string()),
+        Some(v) => r.push(format!(
+            "JSON-Referenz: {} (eigener gzip- und JSON-Parser, unabhängig vom Tool)",
+            v
+        )),
+        None => r.push(
+            "JSON-Referenz: python3 nicht verfügbar bzw. mit --no-python abgeschaltet".to_string(),
+        ),
     }
     match &gzv {
         Some(v) => r.push(format!("gzip-Referenz: vorhanden ({})", v)),
@@ -5417,7 +6092,15 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         for (fi, p) in files.iter().enumerate() {
             let id = format!("S{}/F{}", gi + 1, fi + 1);
             let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                analyze_file(p, &id, gi as u16, &mut stats, &mut fo, &mut last_ts, access_only)
+                analyze_file(
+                    p,
+                    &id,
+                    gi as u16,
+                    &mut stats,
+                    &mut fo,
+                    &mut last_ts,
+                    access_only,
+                )
             }));
             let mut rep = match res {
                 Ok(x) => x,
@@ -5466,14 +6149,27 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         }
     }
     let panics = reps.iter().filter(|(_, x)| x.panicked).count();
-    let read_err = reps.iter().filter(|(_, x)| x.own_err.is_some() && !x.gz).count();
+    let read_err = reps
+        .iter()
+        .filter(|(_, x)| x.own_err.is_some() && !x.gz)
+        .count();
     r.push(String::new());
     r.push("--- ERGEBNIS ---".to_string());
-    r.push(format!("Quellen: {} · Dateien: {} ({} .log.gz, {} .log) · auf Platte {} · entpackt {}",
-        groups.len(), total_files, gz_total, total_files - gz_total, fmt_bytes(total_disk), fmt_bytes(total_unc)));
+    r.push(format!(
+        "Quellen: {} · Dateien: {} ({} .log.gz, {} .log) · auf Platte {} · entpackt {}",
+        groups.len(),
+        total_files,
+        gz_total,
+        total_files - gz_total,
+        fmt_bytes(total_disk),
+        fmt_bytes(total_unc)
+    ));
     r.push(format!("Decoder gegen gzip: {} von {} Archiven byte-identisch · {} ABWEICHUNGEN · {} beide mit Fehler · {} ohne Referenz",
         gz_identical, gz_total, gz_diff, gz_both_err, gz_noref));
-    r.push(format!("Panics: {} · nicht lesbare Klartext-Dateien: {}", panics, read_err));
+    r.push(format!(
+        "Panics: {} · nicht lesbare Klartext-Dateien: {}",
+        panics, read_err
+    ));
     {
         let mut py_ok = 0usize;
         let mut py_diff = 0usize;
@@ -5512,13 +6208,19 @@ fn run_selftest(dirs: &[String], use_py: bool) {
             .and_then(|p| p.file_name())
             .map(|n| name_shape(&n.to_string_lossy()))
             .unwrap_or_default();
-        r.push(format!("{}  {} Archiv(e) + {} aktuelle Datei · Namensmuster {}", src_names[gi], n_gz, cur, shape));
+        r.push(format!(
+            "{}  {} Archiv(e) + {} aktuelle Datei · Namensmuster {}",
+            src_names[gi], n_gz, cur, shape
+        ));
         for (g2, x) in &reps {
             if *g2 != gi {
                 continue;
             }
             if x.panicked {
-                r.push(format!("  {}  PANIC beim Auswerten (Ort siehe stderr)", x.id));
+                r.push(format!(
+                    "  {}  PANIC beim Auswerten (Ort siehe stderr)",
+                    x.id
+                ));
                 continue;
             }
             let reftxt = if !x.gz {
@@ -5546,8 +6248,14 @@ fn run_selftest(dirs: &[String], use_py: bool) {
             };
             let (pytxt, pydiffs) = match &x.py {
                 None => (String::new(), Vec::new()),
-                Some(p) if p.error.is_some() && x.own_err.is_some() => (" | Python: meldet ebenfalls Lesefehler".to_string(), Vec::new()),
-                Some(p) if p.error.is_some() => (" | Python: *** Lesefehler, eigener Decoder nicht ***".to_string(), Vec::new()),
+                Some(p) if p.error.is_some() && x.own_err.is_some() => (
+                    " | Python: meldet ebenfalls Lesefehler".to_string(),
+                    Vec::new(),
+                ),
+                Some(p) if p.error.is_some() => (
+                    " | Python: *** Lesefehler, eigener Decoder nicht ***".to_string(),
+                    Vec::new(),
+                ),
                 Some(p) => {
                     let d = py_compare(x, p);
                     if d.is_empty() {
@@ -5558,7 +6266,11 @@ fn run_selftest(dirs: &[String], use_py: bool) {
                 }
             };
             let reftxt = format!("{}{}", reftxt, pytxt);
-            let speed = if x.secs > 0.0 { x.unc as f64 / 1e6 / x.secs } else { 0.0 };
+            let speed = if x.secs > 0.0 {
+                x.unc as f64 / 1e6 / x.secs
+            } else {
+                0.0
+            };
             r.push(format!(
                 "  {} {} {} → {} | {} Zeilen: {} ok, {} JSON-Fehler, {} ohne Request, {} Nicht-Access | max. Zeile {} B{}{} | Zeit rückwärts {}× (max {:.1} s) | {:.2} s ({:.0} MB/s){}",
                 x.id,
@@ -5595,7 +6307,10 @@ fn run_selftest(dirs: &[String], use_py: bool) {
             }
             if let Some(g) = &x.refr {
                 if x.gz && x.secs > 0.0 && g.secs > 0.0 {
-                    r.push(format!("      Tempo: eigener Decoder+Parser {:.2} s, gzip allein {:.2} s", x.secs, g.secs));
+                    r.push(format!(
+                        "      Tempo: eigener Decoder+Parser {:.2} s, gzip allein {:.2} s",
+                        x.secs, g.secs
+                    ));
                 }
             }
         }
@@ -5605,7 +6320,11 @@ fn run_selftest(dirs: &[String], use_py: bool) {
     let total_parsed: u64 = reps.iter().map(|(_, x)| x.parsed).sum();
     let sum = |f: &dyn Fn(&FileRep) -> u64| -> u64 { reps.iter().map(|(_, x)| f(x)).sum() };
     let p = |n: u64| -> String {
-        if total_parsed == 0 { "-".to_string() } else { format!("{:.1} %", n as f64 / total_parsed as f64 * 100.0) }
+        if total_parsed == 0 {
+            "-".to_string()
+        } else {
+            format!("{:.1} %", n as f64 / total_parsed as f64 * 100.0)
+        }
     };
     r.push(String::new());
     r.push("--- DATENQUALITÄT (alle geparsten Zeilen) ---".to_string());
@@ -5626,11 +6345,18 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         fmt_int(sum(&|x| x.nonaccess)), fmt_int(sum(&|x| x.truncated)), fmt_int(sum(&|x| x.bad_utf8))));
     let ooo = sum(&|x| x.out_of_order);
     let max_back = reps.iter().map(|(_, x)| x.max_back).fold(0.0f64, f64::max);
-    r.push(format!("Zeitstempel nicht aufsteigend (je Quelle): {} Zeilen, größter Rücksprung {:.2} s{}",
-        fmt_int(ooo), max_back,
-        if ooo == 0 { " → Quellen sind sauber sortiert" }
-        else if max_back < 1.0 { " → unkritisch (gleichzeitig beendete Requests, Sortierfehler unter 1 s)" }
-        else { " → Rücksprünge über 1 s: Reihenfolge prüfen" }));
+    r.push(format!(
+        "Zeitstempel nicht aufsteigend (je Quelle): {} Zeilen, größter Rücksprung {:.2} s{}",
+        fmt_int(ooo),
+        max_back,
+        if ooo == 0 {
+            " → Quellen sind sauber sortiert"
+        } else if max_back < 1.0 {
+            " → unkritisch (gleichzeitig beendete Requests, Sortierfehler unter 1 s)"
+        } else {
+            " → Rücksprünge über 1 s: Reihenfolge prüfen"
+        }
+    ));
 
     // ---- Auswertung (nur Zähler)
     r.push(String::new());
@@ -5645,7 +6371,10 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         findings.anomaly_note.map(|n| format!(" (Hinweis: {})", n)).unwrap_or_default()));
     let mut cls: Vec<(&&str, &u64)> = stats.clients.iter().collect();
     cls.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-    let cs: Vec<String> = cls.iter().map(|(k, v)| format!("{} {}", k, fmt_int(**v))).collect();
+    let cs: Vec<String> = cls
+        .iter()
+        .map(|(k, v)| format!("{} {}", k, fmt_int(**v)))
+        .collect();
     r.push(format!("Client-Klassen: {}", cs.join(" · ")));
     let mut sv_all: Vec<f64> = Vec::new();
     for s in &stats.srcs {
@@ -5653,15 +6382,30 @@ fn run_selftest(dirs: &[String], use_py: bool) {
     }
     sv_all.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     if !sv_all.is_empty() {
-        r.push(format!("Antwortzeit (ohne Dauerverbindungen): p50 {} · p95 {} · p99 {}",
-            fmt_ms(percentile(&sv_all, 0.5)), fmt_ms(percentile(&sv_all, 0.95)), fmt_ms(percentile(&sv_all, 0.99))));
+        r.push(format!(
+            "Antwortzeit (ohne Dauerverbindungen): p50 {} · p95 {} · p99 {}",
+            fmt_ms(percentile(&sv_all, 0.5)),
+            fmt_ms(percentile(&sv_all, 0.95)),
+            fmt_ms(percentile(&sv_all, 0.99))
+        ));
     }
 
     // ---- Forensik-Details (anonymisiert)
     r.push(String::new());
     r.push("--- FORENSIK-DETAILS (anonymisiert, IPs nur nummeriert) ---".to_string());
-    let kind_of = |ip: &str| if ip_kind_idx(ip) < 2 { "intern" } else { "extern" };
-    let snames = |v: &Vec<u16>| v.iter().map(|i| format!("S{}", *i as usize + 1)).collect::<Vec<_>>().join("+");
+    let kind_of = |ip: &str| {
+        if ip_kind_idx(ip) < 2 {
+            "intern"
+        } else {
+            "extern"
+        }
+    };
+    let snames = |v: &Vec<u16>| {
+        v.iter()
+            .map(|i| format!("S{}", *i as usize + 1))
+            .collect::<Vec<_>>()
+            .join("+")
+    };
     if findings.exposed.is_empty() {
         r.push("Sensible Pfade mit 2xx: keine".to_string());
     }
@@ -5677,14 +6421,28 @@ fn run_selftest(dirs: &[String], use_py: bool) {
     for (i, b) in findings.breakins.iter().enumerate() {
         r.push(format!(
             "Login-Serie #{}: {} · S{} · {} · {} Fehlversuche · User {}",
-            i + 1, kind_of(&b.ip), b.src as usize + 1, b.kind, b.fails,
-            if b.user == "-" { "unbekannt" } else { "bekannt" }
+            i + 1,
+            kind_of(&b.ip),
+            b.src as usize + 1,
+            b.kind,
+            b.fails,
+            if b.user == "-" {
+                "unbekannt"
+            } else {
+                "bekannt"
+            }
         ));
     }
     for (i, a) in findings.anomalies.iter().enumerate() {
         let days = ((now() - a.hour as f64 * 3600.0) / 86400.0).floor() as i64;
         let (share, kind) = match a.top.first() {
-            Some((ip, n)) => (format!("{:.0} %", (*n as f64 / a.count.max(1) as f64 * 100.0).min(100.0)), kind_of(ip)),
+            Some((ip, n)) => (
+                format!(
+                    "{:.0} %",
+                    (*n as f64 / a.count.max(1) as f64 * 100.0).min(100.0)
+                ),
+                kind_of(ip),
+            ),
             None => ("-".to_string(), "-"),
         };
         r.push(format!(
@@ -5708,7 +6466,12 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         for (src, files) in &sel.jobs {
             let (tx, rx) = mpsc::channel::<Msg>();
             spawn_worker(tx, *src, files.clone(), flt.clone(), access_only, false);
-            streams.push(Stream { rx, pending: None, done: false, audit: None });
+            streams.push(Stream {
+                rx,
+                pending: None,
+                done: false,
+                audit: None,
+            });
         }
         let t = std::time::Instant::now();
         let mut n = 0u64;
@@ -5723,7 +6486,14 @@ fn run_selftest(dirs: &[String], use_py: bool) {
                 if let Some(pnd) = streams[i].pending.as_ref() {
                     let better = match best {
                         None => true,
-                        Some(b) => pnd.ts < streams[b].pending.as_ref().map(|x| x.ts).unwrap_or(f64::MAX),
+                        Some(b) => {
+                            pnd.ts
+                                < streams[b]
+                                    .pending
+                                    .as_ref()
+                                    .map(|x| x.ts)
+                                    .unwrap_or(f64::MAX)
+                        }
                     };
                     if better {
                         best = Some(i);
@@ -5761,9 +6531,17 @@ fn run_selftest(dirs: &[String], use_py: bool) {
         } else {
             "*** ABWEICHUNG ***"
         };
-        r.push(format!("Zeilen durch den echten Worker+Merge: {} (Einzelanalyse oben: {}) → {}",
-            fmt_int(n), fmt_int(total_parsed), verdict));
-        r.push(format!("Während des Tests gewachsene Dateien: {} (+{})", grown_files, fmt_bytes(grown_bytes)));
+        r.push(format!(
+            "Zeilen durch den echten Worker+Merge: {} (Einzelanalyse oben: {}) → {}",
+            fmt_int(n),
+            fmt_int(total_parsed),
+            verdict
+        ));
+        r.push(format!(
+            "Während des Tests gewachsene Dateien: {} (+{})",
+            grown_files,
+            fmt_bytes(grown_bytes)
+        ));
         r.push(format!("Im Merge rückwärts laufende Zeitstempel: {} · Worker ohne Abschlussmeldung: {} · Dauer {:.2} s",
             fmt_int(backwards), lost, t.elapsed().as_secs_f64()));
     } else {
@@ -5773,9 +6551,13 @@ fn run_selftest(dirs: &[String], use_py: bool) {
     // ---- Ressourcen
     r.push(String::new());
     r.push("--- RESSOURCEN ---".to_string());
-    r.push(format!("Gesamtdauer {:.1} s · Spitzen-Arbeitsspeicher {}",
+    r.push(format!(
+        "Gesamtdauer {:.1} s · Spitzen-Arbeitsspeicher {}",
         t_all.elapsed().as_secs_f64(),
-        peak_rss_kb().map(|k| fmt_bytes(k * 1024)).unwrap_or_else(|| "unbekannt".to_string())));
+        peak_rss_kb()
+            .map(|k| fmt_bytes(k * 1024))
+            .unwrap_or_else(|| "unbekannt".to_string())
+    ));
     r.push("=== ENDE ===".to_string());
     finish_selftest(&r);
 }
@@ -5785,14 +6567,19 @@ fn finish_selftest(lines: &[String]) {
     println!("{}", text);
     let path = "caddy-selftest-report.txt";
     match write_private_file(path, format!("{}\n", text).as_bytes()) {
-        Ok(()) => eprintln!("\nBericht zusätzlich gespeichert: {} (enthält keine Logdaten)", path),
+        Ok(()) => eprintln!(
+            "\nBericht zusätzlich gespeichert: {} (enthält keine Logdaten)",
+            path
+        ),
         Err(e) => eprintln!("\nBericht konnte nicht gespeichert werden: {}", e),
     }
 }
 
 // Tiefenanalyse: Angreifer-Profile, Endpunkt-Performance, Bandbreite, Trends
 // ===========================================================================
-const HIST_EDGES: [f64; 13] = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0];
+const HIST_EDGES: [f64; 13] = [
+    0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0,
+];
 const HN: usize = 14;
 
 fn hist_idx(d: f64) -> usize {
@@ -5815,7 +6602,11 @@ fn hist_pct(h: &[u64; HN], p: f64) -> f64 {
     for i in 0..HN {
         cum += h[i];
         if cum >= target {
-            return if i < HIST_EDGES.len() { HIST_EDGES[i] } else { 10.0 };
+            return if i < HIST_EDGES.len() {
+                HIST_EDGES[i]
+            } else {
+                10.0
+            };
         }
     }
     10.0
@@ -5925,7 +6716,13 @@ impl Deep {
         // Endpunkte
         let key = norm_endpoint(path);
         if self.eps.len() < CAP || self.eps.contains_key(&key) {
-            let e = self.eps.entry(key).or_insert(EpAgg { n: 0, err: 0, bytes: 0, sum_dur: 0.0, hist: [0; HN] });
+            let e = self.eps.entry(key).or_insert(EpAgg {
+                n: 0,
+                err: 0,
+                bytes: 0,
+                sum_dur: 0.0,
+                hist: [0; HN],
+            });
             e.n += 1;
             if err {
                 e.err += 1;
@@ -5948,7 +6745,12 @@ impl Deep {
         }
 
         // Dienste über die Zeit
-        let hour = (if r.ts.is_finite() && r.ts >= 0.0 { r.ts.floor() as i64 } else { 0 }).div_euclid(3600);
+        let hour = (if r.ts.is_finite() && r.ts >= 0.0 {
+            r.ts.floor() as i64
+        } else {
+            0
+        })
+        .div_euclid(3600);
         let e = self.src_hours.entry((r.src, hour)).or_insert((0, 0));
         e.0 += 1;
         if err {
@@ -6003,7 +6805,11 @@ impl Deep {
 
         // Benutzer & Geräte
         if r.user != "-" && (self.users.len() < 5000 || self.users.contains_key(&r.user)) {
-            let u = self.users.entry(r.user.clone()).or_insert(UserAgg { n: 0, last: r.ts, clients: HashMap::new() });
+            let u = self.users.entry(r.user.clone()).or_insert(UserAgg {
+                n: 0,
+                last: r.ts,
+                clients: HashMap::new(),
+            });
             u.n += 1;
             if r.ts > u.last {
                 u.last = r.ts;
@@ -6031,7 +6837,11 @@ struct Session {
 // ---- Angreifer-Profile ---------------------------------------------------------
 fn atk_phases(p: &IpProfile) -> Vec<(&'static str, &'static str)> {
     let mut v = Vec::new();
-    let err_share = if p.n > 0 { p.err as f64 / p.n as f64 } else { 0.0 };
+    let err_share = if p.n > 0 {
+        p.err as f64 / p.n as f64
+    } else {
+        0.0
+    };
     if p.scan >= 3 || (p.n >= 20 && err_share >= 0.8 && p.scan > 0) {
         v.push(("🔭", "Recon"));
     }
@@ -6051,7 +6861,11 @@ fn atk_phases(p: &IpProfile) -> Vec<(&'static str, &'static str)> {
 }
 
 fn atk_score(p: &IpProfile) -> u64 {
-    let noisy = if p.n >= 20 && p.err as f64 / p.n as f64 >= 0.8 { p.err } else { 0 };
+    let noisy = if p.n >= 20 && p.err as f64 / p.n as f64 >= 0.8 {
+        p.err
+    } else {
+        0
+    };
     let brute = if p.f401 >= 8 || p.wp >= 5 { 20 } else { 0 };
     p.scan * 3 + p.wp * 2 + p.f401 + noisy + p.sens * 10 + brute
 }
@@ -6060,7 +6874,12 @@ fn src_list(mask: u64, names: &[String]) -> String {
     let mut v: Vec<String> = Vec::new();
     for i in 0..64usize {
         if mask & (1u64 << i) != 0 {
-            v.push(names.get(i).map(|n| disp(n).to_string()).unwrap_or_else(|| format!("S{}", i + 1)));
+            v.push(
+                names
+                    .get(i)
+                    .map(|n| disp(n).to_string())
+                    .unwrap_or_else(|| format!("S{}", i + 1)),
+            );
         }
     }
     v.join(",")
@@ -6096,15 +6915,30 @@ fn view_attackers(s: &Session, width: usize) -> Vec<String> {
     }
     out.push(format!(
         "  {}{}{} verdächtige IPs von {} ({:.1} %) verursachen {} von {} Requests ({:.1} %)",
-        bold(), fmt_int(atk.len() as u64), rst(), fmt_int(total_ips),
-        if total_ips > 0 { atk.len() as f64 / total_ips as f64 * 100.0 } else { 0.0 },
-        fmt_int(atk_req), fmt_int(total_req),
-        if total_req > 0 { atk_req as f64 / total_req as f64 * 100.0 } else { 0.0 }
+        bold(),
+        fmt_int(atk.len() as u64),
+        rst(),
+        fmt_int(total_ips),
+        if total_ips > 0 {
+            atk.len() as f64 / total_ips as f64 * 100.0
+        } else {
+            0.0
+        },
+        fmt_int(atk_req),
+        fmt_int(total_req),
+        if total_req > 0 {
+            atk_req as f64 / total_req as f64 * 100.0
+        } else {
+            0.0
+        }
     ));
     out.push(format!(
         "  Verkehr: {} echt  {}  {} verdächtig",
         fmt_int(total_req.saturating_sub(atk_req)),
-        stacked_bar(&[(total_req.saturating_sub(atk_req), C_OK), (atk_req, C_BAD)], 40.min(width.saturating_sub(50))),
+        stacked_bar(
+            &[(total_req.saturating_sub(atk_req), C_OK), (atk_req, C_BAD)],
+            40.min(width.saturating_sub(50))
+        ),
         fmt_int(atk_req)
     ));
     out.push(format!(
@@ -6120,15 +6954,47 @@ fn view_attackers(s: &Session, width: usize) -> Vec<String> {
     let wide = width >= 118;
     out.push(format!(
         "  {}{:>2}  {:<39} {:<6} {:<14} {:>7}  {:<11} {:>8} {:>5} {:>7} {:>6}{}{}",
-        fg(C_MUTED), "#", "IP", "Art", "Score", "", "Phasen", "Req", "Fehl", "Scans", "401",
-        if wide { "  Zeitspanne                  Dienste" } else { "" },
+        fg(C_MUTED),
+        "#",
+        "IP",
+        "Art",
+        "Score",
+        "",
+        "Phasen",
+        "Req",
+        "Fehl",
+        "Scans",
+        "401",
+        if wide {
+            "  Zeitspanne                  Dienste"
+        } else {
+            ""
+        },
         rst()
     ));
     for (i, (ip, p, sc)) in atk.iter().take(25).enumerate() {
-        let ph: String = atk_phases(p).iter().map(|x| x.0).collect::<Vec<_>>().join("");
-        let kind = if ip_kind_idx(ip) < 2 { "intern" } else { "extern" };
-        let col = if *sc >= 200 { C_BAD } else if *sc >= 50 { C_WARN } else { C_ACCENT };
-        let errp = if p.n > 0 { p.err as f64 / p.n as f64 * 100.0 } else { 0.0 };
+        let ph: String = atk_phases(p)
+            .iter()
+            .map(|x| x.0)
+            .collect::<Vec<_>>()
+            .join("");
+        let kind = if ip_kind_idx(ip) < 2 {
+            "intern"
+        } else {
+            "extern"
+        };
+        let col = if *sc >= 200 {
+            C_BAD
+        } else if *sc >= 50 {
+            C_WARN
+        } else {
+            C_ACCENT
+        };
+        let errp = if p.n > 0 {
+            p.err as f64 / p.n as f64 * 100.0
+        } else {
+            0.0
+        };
         let mut line = format!(
             "  {:>2}  {}{} {}{:<6}{} {}{:<14}{} {:>7}  {} {:>8} {:>4.0}% {:>7} {:>6}",
             i + 1,
@@ -6174,8 +7040,18 @@ fn hist_bars(h: &[u64; HN], width: usize) -> Vec<String> {
     let mut out = Vec::new();
     let w = width.saturating_sub(34).clamp(10, 60);
     for i in 0..HN {
-        let share = if total > 0 { h[i] as f64 / total as f64 * 100.0 } else { 0.0 };
-        let col = if i <= 6 { C_OK } else if i <= 9 { C_WARN } else { C_BAD };
+        let share = if total > 0 {
+            h[i] as f64 / total as f64 * 100.0
+        } else {
+            0.0
+        };
+        let col = if i <= 6 {
+            C_OK
+        } else if i <= 9 {
+            C_WARN
+        } else {
+            C_BAD
+        };
         out.push(format!(
             "  {:<8} {}{}{}{} {:>9}  {:>5.1}%",
             hist_label(i),
@@ -6195,50 +7071,111 @@ fn view_performance(s: &Session, width: usize) -> Vec<String> {
     let d = &s.deep;
     let total_time: f64 = d.eps.values().map(|e| e.sum_dur).sum();
 
-    out.extend(section("Wo bleibt die Serverzeit? (Endpunkte nach Gesamtdauer)", "⏱", width));
-    let mut by_time: Vec<(&String, &EpAgg)> = d.eps.iter().filter(|(_, e)| e.sum_dur > 0.0).collect();
-    by_time.sort_by(|a, b| b.1.sum_dur.partial_cmp(&a.1.sum_dur).unwrap_or(std::cmp::Ordering::Equal).then(a.0.cmp(b.0)));
+    out.extend(section(
+        "Wo bleibt die Serverzeit? (Endpunkte nach Gesamtdauer)",
+        "⏱",
+        width,
+    ));
+    let mut by_time: Vec<(&String, &EpAgg)> =
+        d.eps.iter().filter(|(_, e)| e.sum_dur > 0.0).collect();
+    by_time.sort_by(|a, b| {
+        b.1.sum_dur
+            .partial_cmp(&a.1.sum_dur)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.0.cmp(b.0))
+    });
     out.push(format!(
         "  {}{:<36} {:>9} {:>9} {:<16} {:>7} {:>7} {:>7} {:>6}{}",
-        fg(C_MUTED), "Endpunkt", "Requests", "Σ Zeit", "Anteil", "p50", "p95", "p99", "Fehl", rst()
+        fg(C_MUTED),
+        "Endpunkt",
+        "Requests",
+        "Σ Zeit",
+        "Anteil",
+        "p50",
+        "p95",
+        "p99",
+        "Fehl",
+        rst()
     ));
     for (k, e) in by_time.iter().take(12) {
-        let share = if total_time > 0.0 { e.sum_dur / total_time } else { 0.0 };
+        let share = if total_time > 0.0 {
+            e.sum_dur / total_time
+        } else {
+            0.0
+        };
         out.push(format!(
             "  {:<36} {:>9} {:>9} {}{:<16}{} {:>7} {:>7} {:>7} {:>5.1}%",
             cut(k, 36),
             fmt_int(e.n),
             fmt_ms(e.sum_dur),
             fg(C_ACCENT),
-            format!("{} {:.0}%", bar((share * 1000.0) as u64, 1000, 10), share * 100.0),
+            format!(
+                "{} {:.0}%",
+                bar((share * 1000.0) as u64, 1000, 10),
+                share * 100.0
+            ),
             rst(),
             fmt_ms(hist_pct(&e.hist, 0.5)),
             fmt_ms(hist_pct(&e.hist, 0.95)),
             fmt_ms(hist_pct(&e.hist, 0.99)),
-            if e.n > 0 { e.err as f64 / e.n as f64 * 100.0 } else { 0.0 }
+            if e.n > 0 {
+                e.err as f64 / e.n as f64 * 100.0
+            } else {
+                0.0
+            }
         ));
     }
 
-    out.extend(section("Langsamste Endpunkte (p95, mind. 30 Requests)", "🐢", width));
+    out.extend(section(
+        "Langsamste Endpunkte (p95, mind. 30 Requests)",
+        "🐢",
+        width,
+    ));
     let mut slow: Vec<(&String, &EpAgg, f64)> = d
         .eps
         .iter()
         .filter(|(_, e)| e.hist.iter().sum::<u64>() >= 30)
         .map(|(k, e)| (k, e, hist_pct(&e.hist, 0.95)))
         .collect();
-    slow.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal).then(b.1.n.cmp(&a.1.n)).then(a.0.cmp(b.0)));
+    slow.sort_by(|a, b| {
+        b.2.partial_cmp(&a.2)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(b.1.n.cmp(&a.1.n))
+            .then(a.0.cmp(b.0))
+    });
     if slow.is_empty() {
-        out.push(format!("  {}keine ausreichenden Daten{}", fg(C_MUTED), rst()));
+        out.push(format!(
+            "  {}keine ausreichenden Daten{}",
+            fg(C_MUTED),
+            rst()
+        ));
     }
     for (k, e, p95) in slow.iter().take(10) {
-        let col = if *p95 >= 2.0 { C_BAD } else if *p95 >= 0.5 { C_WARN } else { C_OK };
+        let col = if *p95 >= 2.0 {
+            C_BAD
+        } else if *p95 >= 0.5 {
+            C_WARN
+        } else {
+            C_OK
+        };
         out.push(format!(
             "  {}{:<36}{} {:>9} Req   p95 {}{:>8}{}   p99 {:>8}",
-            fg(252), cut(k, 36), rst(), fmt_int(e.n), fg(col), fmt_ms(*p95), rst(), fmt_ms(hist_pct(&e.hist, 0.99))
+            fg(252),
+            cut(k, 36),
+            rst(),
+            fmt_int(e.n),
+            fg(col),
+            fmt_ms(*p95),
+            rst(),
+            fmt_ms(hist_pct(&e.hist, 0.99))
         ));
     }
 
-    out.extend(section("Latenzverteilung (ohne Dauerverbindungen)", "📉", width));
+    out.extend(section(
+        "Latenzverteilung (ohne Dauerverbindungen)",
+        "📉",
+        width,
+    ));
     let tot: u64 = d.hist.iter().sum();
     out.push(format!(
         "  p50 {}   p95 {}   p99 {}   ({} gemessene Requests; Klassengrenzen, daher leicht pessimistisch)",
@@ -6246,7 +7183,11 @@ fn view_performance(s: &Session, width: usize) -> Vec<String> {
     ));
     out.extend(hist_bars(&d.hist, width));
 
-    out.extend(section("Apdex je Dienst (zufrieden ≤ 0,5 s, tolerierbar ≤ 2 s)", "😊", width));
+    out.extend(section(
+        "Apdex je Dienst (zufrieden ≤ 0,5 s, tolerierbar ≤ 2 s)",
+        "😊",
+        width,
+    ));
     for (i, h) in d.src_hist.iter().enumerate() {
         let n: u64 = h.iter().sum();
         if n == 0 {
@@ -6255,8 +7196,22 @@ fn view_performance(s: &Session, width: usize) -> Vec<String> {
         let sat: u64 = h[..=8].iter().sum();
         let tol: u64 = h[9] + h[10];
         let apdex = (sat as f64 + tol as f64 / 2.0) / n as f64;
-        let col = if apdex >= 0.94 { C_OK } else if apdex >= 0.85 { C_WARN } else { C_BAD };
-        let label = if apdex >= 0.94 { "ausgezeichnet" } else if apdex >= 0.85 { "gut" } else if apdex >= 0.7 { "mäßig" } else { "schlecht" };
+        let col = if apdex >= 0.94 {
+            C_OK
+        } else if apdex >= 0.85 {
+            C_WARN
+        } else {
+            C_BAD
+        };
+        let label = if apdex >= 0.94 {
+            "ausgezeichnet"
+        } else if apdex >= 0.85 {
+            "gut"
+        } else if apdex >= 0.7 {
+            "mäßig"
+        } else {
+            "schlecht"
+        };
         out.push(format!(
             "  {:<26} {}{:<22}{} {}{:.3}{}  {}  p95 {}",
             cut(disp(&s.names[i]), 26),
@@ -6271,17 +7226,36 @@ fn view_performance(s: &Session, width: usize) -> Vec<String> {
         ));
     }
 
-    out.extend(section("Bandbreite: wer verbraucht den Traffic?", "📡", width));
+    out.extend(section(
+        "Bandbreite: wer verbraucht den Traffic?",
+        "📡",
+        width,
+    ));
     let total_bytes: u64 = d.src_bytes.iter().sum();
-    out.push(format!("  Gesamt ausgeliefert: {}{}{}", bold(), fmt_bytes(total_bytes), rst()));
-    let mut sb: Vec<(usize, u64)> = d.src_bytes.iter().copied().enumerate().filter(|x| x.1 > 0).collect();
+    out.push(format!(
+        "  Gesamt ausgeliefert: {}{}{}",
+        bold(),
+        fmt_bytes(total_bytes),
+        rst()
+    ));
+    let mut sb: Vec<(usize, u64)> = d
+        .src_bytes
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|x| x.1 > 0)
+        .collect();
     sb.sort_by(|a, b| b.1.cmp(&a.1));
     let mxb = sb.first().map(|x| x.1).unwrap_or(1).max(1);
     out.push(format!("  {}nach Dienst{}", fg(C_MUTED), rst()));
     for (i, b) in sb.iter().take(8) {
         out.push(format!(
             "    {:<26} {}{:<24}{} {:>10}  {:>5.1}%",
-            cut(disp(&s.names[*i]), 26), fg(C_PURPLE), bar(*b, mxb, 24), rst(), fmt_bytes(*b),
+            cut(disp(&s.names[*i]), 26),
+            fg(C_PURPLE),
+            bar(*b, mxb, 24),
+            rst(),
+            fmt_bytes(*b),
             *b as f64 / total_bytes.max(1) as f64 * 100.0
         ));
     }
@@ -6292,7 +7266,12 @@ fn view_performance(s: &Session, width: usize) -> Vec<String> {
     for (k, e) in eb.iter().take(8) {
         out.push(format!(
             "    {:<36} {}{:<24}{} {:>10}  {:>9} Req",
-            cut(k, 36), fg(C_PURPLE), bar(e.bytes, mxe, 24), rst(), fmt_bytes(e.bytes), fmt_int(e.n)
+            cut(k, 36),
+            fg(C_PURPLE),
+            bar(e.bytes, mxe, 24),
+            rst(),
+            fmt_bytes(e.bytes),
+            fmt_int(e.n)
         ));
     }
     let mut ib: Vec<(&String, &IpProfile)> = d.ips.iter().filter(|(_, p)| p.bytes > 0).collect();
@@ -6302,8 +7281,16 @@ fn view_performance(s: &Session, width: usize) -> Vec<String> {
     for (ip, p) in ib.iter().take(8) {
         out.push(format!(
             "    {:<39} {}{:<24}{} {:>10}  {}",
-            cut(ip, 39), fg(C_PURPLE), bar(p.bytes, mxi, 24), rst(), fmt_bytes(p.bytes),
-            if ip_kind_idx(ip) < 2 { "intern" } else { "extern" }
+            cut(ip, 39),
+            fg(C_PURPLE),
+            bar(p.bytes, mxi, 24),
+            rst(),
+            fmt_bytes(p.bytes),
+            if ip_kind_idx(ip) < 2 {
+                "intern"
+            } else {
+                "extern"
+            }
         ));
     }
     out
@@ -6311,7 +7298,11 @@ fn view_performance(s: &Session, width: usize) -> Vec<String> {
 
 // ---- Dienste über die Zeit ---------------------------------------------------------
 fn view_services_trend(s: &Session, width: usize) -> Vec<String> {
-    let mut out = section("Dienste über die Zeit (Requests je Zeitabschnitt)", "🧩", width);
+    let mut out = section(
+        "Dienste über die Zeit (Requests je Zeitabschnitt)",
+        "🧩",
+        width,
+    );
     let d = &s.deep;
     let (first, last) = match (s.stats.first, s.stats.last) {
         (Some(a), Some(b)) => (a, b),
@@ -6345,7 +7336,11 @@ fn view_services_trend(s: &Session, width: usize) -> Vec<String> {
         fg(C_MUTED),
         fmt_ts(first, false),
         fmt_ts(last, false),
-        if span / cols >= 24 { format!("{:.1} Tage", span as f64 / cols as f64 / 24.0) } else { format!("{:.1} Std.", span as f64 / cols as f64) },
+        if span / cols >= 24 {
+            format!("{:.1} Tage", span as f64 / cols as f64 / 24.0)
+        } else {
+            format!("{:.1} Std.", span as f64 / cols as f64)
+        },
         rst()
     ));
     for (sid, b, n, e) in rows.iter().take(30) {
@@ -6383,11 +7378,23 @@ fn view_users(s: &Session, width: usize) -> Vec<String> {
     let mut us: Vec<(&String, &UserAgg)> = s.deep.users.iter().collect();
     us.sort_by(|a, b| b.1.n.cmp(&a.1.n).then(a.0.cmp(b.0)));
     if us.is_empty() {
-        out.push(format!("  {}keine authentifizierten Zugriffe im Zeitraum{}", fg(C_MUTED), rst()));
+        out.push(format!(
+            "  {}keine authentifizierten Zugriffe im Zeitraum{}",
+            fg(C_MUTED),
+            rst()
+        ));
         return out;
     }
     let mx = us.first().map(|u| u.1.n).unwrap_or(1).max(1);
-    out.push(format!("  {}{:<22} {:<20} {:>9}  {:<18} Geräte{}", fg(C_MUTED), "Benutzer", "Aktivität", "Requests", "zuletzt (UTC)", rst()));
+    out.push(format!(
+        "  {}{:<22} {:<20} {:>9}  {:<18} Geräte{}",
+        fg(C_MUTED),
+        "Benutzer",
+        "Aktivität",
+        "Requests",
+        "zuletzt (UTC)",
+        rst()
+    ));
     for (name, u) in us.iter().take(20) {
         let mut cl: Vec<(&&str, &u64)> = u.clients.iter().collect();
         cl.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
@@ -6398,7 +7405,12 @@ fn view_users(s: &Session, width: usize) -> Vec<String> {
             .collect();
         out.push(format!(
             "  {:<22} {}{:<20}{} {:>9}  {:<18} {}",
-            cut(name, 22), fg(C_INFO), bar(u.n, mx, 18), rst(), fmt_int(u.n), fmt_ts(u.last, false),
+            cut(name, 22),
+            fg(C_INFO),
+            bar(u.n, mx, 18),
+            rst(),
+            fmt_int(u.n),
+            fmt_ts(u.last, false),
             cut(&devs.join(" · "), width.saturating_sub(80))
         ));
     }
@@ -6408,47 +7420,171 @@ fn view_users(s: &Session, width: usize) -> Vec<String> {
 // ---- Vergleich -----------------------------------------------------------------------
 fn delta_cell(new: f64, old: f64, higher_is_bad: Option<bool>) -> String {
     let diff = new - old;
-    let rel = if old.abs() > f64::EPSILON { diff / old * 100.0 } else if new.abs() > f64::EPSILON { 100.0 } else { 0.0 };
+    let rel = if old.abs() > f64::EPSILON {
+        diff / old * 100.0
+    } else if new.abs() > f64::EPSILON {
+        100.0
+    } else {
+        0.0
+    };
     let (arrow, col) = if rel.abs() < 1.0 {
         ("•", C_MUTED)
     } else if diff > 0.0 {
-        ("▲", match higher_is_bad { Some(true) => C_BAD, Some(false) => C_OK, None => C_INFO })
+        (
+            "▲",
+            match higher_is_bad {
+                Some(true) => C_BAD,
+                Some(false) => C_OK,
+                None => C_INFO,
+            },
+        )
     } else {
-        ("▼", match higher_is_bad { Some(true) => C_OK, Some(false) => C_BAD, None => C_INFO })
+        (
+            "▼",
+            match higher_is_bad {
+                Some(true) => C_OK,
+                Some(false) => C_BAD,
+                None => C_INFO,
+            },
+        )
     };
     format!("{}{} {:+.1} %{}", fg(col), arrow, rel, rst())
 }
 
-fn view_compare(cur: &Session, prev: &Session, label_cur: &str, label_prev: &str, width: usize) -> Vec<String> {
-    let mut out = section(&format!("Vergleich: {} gegen {}", label_cur, label_prev), "⚖", width);
+fn view_compare(
+    cur: &Session,
+    prev: &Session,
+    label_cur: &str,
+    label_prev: &str,
+    width: usize,
+) -> Vec<String> {
+    let mut out = section(
+        &format!("Vergleich: {} gegen {}", label_cur, label_prev),
+        "⚖",
+        width,
+    );
     let (a, b) = (&cur.stats, &prev.stats);
-    let err = |s: &Stats| if s.n > 0 { (s.classes[4] + s.classes[5]) as f64 / s.n as f64 * 100.0 } else { 0.0 };
+    let err = |s: &Stats| {
+        if s.n > 0 {
+            (s.classes[4] + s.classes[5]) as f64 / s.n as f64 * 100.0
+        } else {
+            0.0
+        }
+    };
     let fa = cur.fo.findings(a);
     let fb = prev.fo.findings(b);
-    out.push(format!("  {}{:<26} {:>16} {:>16}   Veränderung{}", fg(C_MUTED), "Kennzahl", "vorher", "jetzt", rst()));
+    out.push(format!(
+        "  {}{:<26} {:>16} {:>16}   Veränderung{}",
+        fg(C_MUTED),
+        "Kennzahl",
+        "vorher",
+        "jetzt",
+        rst()
+    ));
     let rows: Vec<(&str, String, String, String)> = vec![
-        ("Requests", fmt_int(b.n), fmt_int(a.n), delta_cell(a.n as f64, b.n as f64, None)),
-        ("Verschiedene IPs", fmt_int(b.ips.len() as u64), fmt_int(a.ips.len() as u64), delta_cell(a.ips.len() as f64, b.ips.len() as f64, None)),
-        ("Daten ausgeliefert", fmt_bytes(b.bytes_out), fmt_bytes(a.bytes_out), delta_cell(a.bytes_out as f64, b.bytes_out as f64, None)),
-        ("Fehlerquote 4xx/5xx", format!("{:.2} %", err(b)), format!("{:.2} %", err(a)), delta_cell(err(a), err(b), Some(true))),
-        ("Serverfehler (5xx)", fmt_int(b.classes[5]), fmt_int(a.classes[5]), delta_cell(a.classes[5] as f64, b.classes[5] as f64, Some(true))),
-        ("Scan-Requests", fmt_int(b.scan_total), fmt_int(a.scan_total), delta_cell(a.scan_total as f64, b.scan_total as f64, Some(true))),
-        ("Scanner-IPs", fmt_int(b.scan.len() as u64), fmt_int(a.scan.len() as u64), delta_cell(a.scan.len() as f64, b.scan.len() as f64, Some(true))),
-        ("Latenz p95", fmt_ms(hist_pct(&prev.deep.hist, 0.95)), fmt_ms(hist_pct(&cur.deep.hist, 0.95)), delta_cell(hist_pct(&cur.deep.hist, 0.95), hist_pct(&prev.deep.hist, 0.95), Some(true))),
-        ("Sensible Pfade mit 2xx", fmt_int(fb.exposed.len() as u64), fmt_int(fa.exposed.len() as u64), delta_cell(fa.exposed.len() as f64, fb.exposed.len() as f64, Some(true))),
-        ("Login nach Fehlserie", fmt_int(fb.breakins.len() as u64), fmt_int(fa.breakins.len() as u64), delta_cell(fa.breakins.len() as f64, fb.breakins.len() as f64, Some(true))),
+        (
+            "Requests",
+            fmt_int(b.n),
+            fmt_int(a.n),
+            delta_cell(a.n as f64, b.n as f64, None),
+        ),
+        (
+            "Verschiedene IPs",
+            fmt_int(b.ips.len() as u64),
+            fmt_int(a.ips.len() as u64),
+            delta_cell(a.ips.len() as f64, b.ips.len() as f64, None),
+        ),
+        (
+            "Daten ausgeliefert",
+            fmt_bytes(b.bytes_out),
+            fmt_bytes(a.bytes_out),
+            delta_cell(a.bytes_out as f64, b.bytes_out as f64, None),
+        ),
+        (
+            "Fehlerquote 4xx/5xx",
+            format!("{:.2} %", err(b)),
+            format!("{:.2} %", err(a)),
+            delta_cell(err(a), err(b), Some(true)),
+        ),
+        (
+            "Serverfehler (5xx)",
+            fmt_int(b.classes[5]),
+            fmt_int(a.classes[5]),
+            delta_cell(a.classes[5] as f64, b.classes[5] as f64, Some(true)),
+        ),
+        (
+            "Scan-Requests",
+            fmt_int(b.scan_total),
+            fmt_int(a.scan_total),
+            delta_cell(a.scan_total as f64, b.scan_total as f64, Some(true)),
+        ),
+        (
+            "Scanner-IPs",
+            fmt_int(b.scan.len() as u64),
+            fmt_int(a.scan.len() as u64),
+            delta_cell(a.scan.len() as f64, b.scan.len() as f64, Some(true)),
+        ),
+        (
+            "Latenz p95",
+            fmt_ms(hist_pct(&prev.deep.hist, 0.95)),
+            fmt_ms(hist_pct(&cur.deep.hist, 0.95)),
+            delta_cell(
+                hist_pct(&cur.deep.hist, 0.95),
+                hist_pct(&prev.deep.hist, 0.95),
+                Some(true),
+            ),
+        ),
+        (
+            "Sensible Pfade mit 2xx",
+            fmt_int(fb.exposed.len() as u64),
+            fmt_int(fa.exposed.len() as u64),
+            delta_cell(fa.exposed.len() as f64, fb.exposed.len() as f64, Some(true)),
+        ),
+        (
+            "Login nach Fehlserie",
+            fmt_int(fb.breakins.len() as u64),
+            fmt_int(fa.breakins.len() as u64),
+            delta_cell(
+                fa.breakins.len() as f64,
+                fb.breakins.len() as f64,
+                Some(true),
+            ),
+        ),
     ];
     for (k, o, n, d) in rows {
         out.push(format!("  {:<26} {:>16} {:>16}   {}", k, o, n, d));
     }
 
     out.extend(section("Statusklassen", "🚦", width));
-    for (i, name, col) in [(2usize, "2xx", C_OK), (3, "3xx", C_INFO), (4, "4xx", C_WARN), (5, "5xx", C_BAD)] {
-        let pa = if a.n > 0 { a.classes[i] as f64 / a.n as f64 * 100.0 } else { 0.0 };
-        let pb = if b.n > 0 { b.classes[i] as f64 / b.n as f64 * 100.0 } else { 0.0 };
+    for (i, name, col) in [
+        (2usize, "2xx", C_OK),
+        (3, "3xx", C_INFO),
+        (4, "4xx", C_WARN),
+        (5, "5xx", C_BAD),
+    ] {
+        let pa = if a.n > 0 {
+            a.classes[i] as f64 / a.n as f64 * 100.0
+        } else {
+            0.0
+        };
+        let pb = if b.n > 0 {
+            b.classes[i] as f64 / b.n as f64 * 100.0
+        } else {
+            0.0
+        };
         out.push(format!(
             "  {}{}{}  vorher {}{:<22}{} {:>6.2}%   jetzt {}{:<22}{} {:>6.2}%",
-            fg(col), name, rst(), fg(col), bar((pb * 100.0) as u64, 10000, 20), rst(), pb, fg(col), bar((pa * 100.0) as u64, 10000, 20), rst(), pa
+            fg(col),
+            name,
+            rst(),
+            fg(col),
+            bar((pb * 100.0) as u64, 10000, 20),
+            rst(),
+            pb,
+            fg(col),
+            bar((pa * 100.0) as u64, 10000, 20),
+            rst(),
+            pa
         ));
     }
 
@@ -6459,7 +7595,13 @@ fn view_compare(cur: &Session, prev: &Session, label_cur: &str, label_prev: &str
         .collect();
     sv.sort_by(|x, y| (y.1 + y.2).cmp(&(x.1 + x.2)));
     for (i, o, n) in sv.iter().take(15) {
-        out.push(format!("  {:<26} {:>12} → {:>12}   {}", cut(disp(&cur.names[*i]), 26), fmt_int(*o), fmt_int(*n), delta_cell(*n as f64, *o as f64, None)));
+        out.push(format!(
+            "  {:<26} {:>12} → {:>12}   {}",
+            cut(disp(&cur.names[*i]), 26),
+            fmt_int(*o),
+            fmt_int(*n),
+            delta_cell(*n as f64, *o as f64, None)
+        ));
     }
 
     out.extend(section("Endpunkte: größte Veränderungen", "🧭", width));
@@ -6477,28 +7619,72 @@ fn view_compare(cur: &Session, prev: &Session, label_cur: &str, label_prev: &str
     mv.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(y.0)));
     out.push(format!("  {}stärkster Anstieg{}", fg(C_MUTED), rst()));
     for (k, d, o, n) in mv.iter().take(6).filter(|m| m.1 > 0) {
-        out.push(format!("    {}▲{} {:<38} {:>9} → {:>9}  ({:+})", fg(C_WARN), rst(), cut(k, 38), fmt_int(*o), fmt_int(*n), d));
+        out.push(format!(
+            "    {}▲{} {:<38} {:>9} → {:>9}  ({:+})",
+            fg(C_WARN),
+            rst(),
+            cut(k, 38),
+            fmt_int(*o),
+            fmt_int(*n),
+            d
+        ));
     }
     out.push(format!("  {}stärkster Rückgang{}", fg(C_MUTED), rst()));
     for (k, d, o, n) in mv.iter().rev().take(6).filter(|m| m.1 < 0) {
-        out.push(format!("    {}▼{} {:<38} {:>9} → {:>9}  ({:+})", fg(C_INFO), rst(), cut(k, 38), fmt_int(*o), fmt_int(*n), d));
+        out.push(format!(
+            "    {}▼{} {:<38} {:>9} → {:>9}  ({:+})",
+            fg(C_INFO),
+            rst(),
+            cut(k, 38),
+            fmt_int(*o),
+            fmt_int(*n),
+            d
+        ));
     }
 
     out.extend(section("Neue und verschwundene IPs", "🌐", width));
-    let mut newips: Vec<(&String, &IpProfile)> = cur.deep.ips.iter().filter(|(ip, _)| !prev.deep.ips.contains_key(*ip)).collect();
-    newips.sort_by(|x, y| atk_score(y.1).cmp(&atk_score(x.1)).then(y.1.n.cmp(&x.1.n)).then(x.0.cmp(y.0)));
-    let gone = prev.deep.ips.keys().filter(|ip| !cur.deep.ips.contains_key(*ip)).count();
+    let mut newips: Vec<(&String, &IpProfile)> = cur
+        .deep
+        .ips
+        .iter()
+        .filter(|(ip, _)| !prev.deep.ips.contains_key(*ip))
+        .collect();
+    newips.sort_by(|x, y| {
+        atk_score(y.1)
+            .cmp(&atk_score(x.1))
+            .then(y.1.n.cmp(&x.1.n))
+            .then(x.0.cmp(y.0))
+    });
+    let gone = prev
+        .deep
+        .ips
+        .keys()
+        .filter(|ip| !cur.deep.ips.contains_key(*ip))
+        .count();
     let new_sus = newips.iter().filter(|(_, p)| atk_score(p) > 0).count();
     out.push(format!(
         "  {} neue IPs (davon {} verdächtig) · {} IPs aus dem Vorzeitraum tauchen nicht mehr auf",
-        fmt_int(newips.len() as u64), fmt_int(new_sus as u64), fmt_int(gone as u64)
+        fmt_int(newips.len() as u64),
+        fmt_int(new_sus as u64),
+        fmt_int(gone as u64)
     ));
     for (ip, p) in newips.iter().take(8) {
-        let ph: String = atk_phases(p).iter().map(|x| x.0).collect::<Vec<_>>().join("");
+        let ph: String = atk_phases(p)
+            .iter()
+            .map(|x| x.0)
+            .collect::<Vec<_>>()
+            .join("");
         out.push(format!(
             "    {:<39} {:>8} Req  Score {:>5}  {}  {}",
-            cut(ip, 39), fmt_int(p.n), fmt_int(atk_score(p)), pad_right(&ph, 8),
-            if ip_kind_idx(ip) < 2 { "intern" } else { "extern" }
+            cut(ip, 39),
+            fmt_int(p.n),
+            fmt_int(atk_score(p)),
+            pad_right(&ph, 8),
+            if ip_kind_idx(ip) < 2 {
+                "intern"
+            } else {
+                "extern"
+            }
         ));
     }
     out
@@ -6530,7 +7716,9 @@ fn default_cfg() -> RunCfg {
         export_csv: None,
         export_json: None,
         html: None,
-        threat_db: std::env::var("CADDY_THREAT_DB").ok().filter(|v| !v.is_empty()),
+        threat_db: std::env::var("CADDY_THREAT_DB")
+            .ok()
+            .filter(|v| !v.is_empty()),
         blocklist: None,
         blocklist_min_score: 10,
         watchdog_threshold: 5,
@@ -6610,11 +7798,24 @@ fn home_screen(term: &mut Term, groups: &[Group], items: &[Item], start: usize) 
         for row in logo_lines(tick / 2) {
             l.push(center(&row, w));
         }
-        l.push(center(&format!("{}L O G · A N A L Y S E · C O C K P I T   v{}{}", fg(C_MUTED), VERSION, rst()), w));
+        l.push(center(
+            &format!(
+                "{}L O G · A N A L Y S E · C O C K P I T   v{}{}",
+                fg(C_MUTED),
+                VERSION,
+                rst()
+            ),
+            w,
+        ));
         l.push(String::new());
         let info = format!(
             "{}📂 {} Quellen · {} Dateien · {}    🕒 neuester Eintrag vor {}{}",
-            fg(252), nsrc, nfiles, fmt_bytes(bytes), ago(now() - newest), rst()
+            fg(252),
+            nsrc,
+            nfiles,
+            fmt_bytes(bytes),
+            ago(now() - newest),
+            rst()
         );
         l.push(center(&info, w));
         l.push(String::new());
@@ -6625,14 +7826,36 @@ fn home_screen(term: &mut Term, groups: &[Group], items: &[Item], start: usize) 
         let lpad = " ".repeat(w.saturating_sub(box_w) / 2);
         for (i, it) in items.iter().enumerate().skip(first).take(visible) {
             let on = i == sel;
-            let num = if i < 9 { format!("{}", i + 1) } else { " ".to_string() };
+            let num = if i < 9 {
+                format!("{}", i + 1)
+            } else {
+                " ".to_string()
+            };
             let head = format!(" {} {}  {}", num, it.icon, it.label);
             if on {
-                l.push(format!("{}{}▌{}{}{}", lpad, fg(C_ACCENT), bg(24), bold(), pad_right(&format!("{}{}", fg(255), head), box_w)));
-                l.push(format!("{}{}▌{}{}", lpad, fg(C_ACCENT), bg(24), pad_right(&format!("{}     {}", fg(117), it.desc), box_w)));
+                l.push(format!(
+                    "{}{}▌{}{}{}",
+                    lpad,
+                    fg(C_ACCENT),
+                    bg(24),
+                    bold(),
+                    pad_right(&format!("{}{}", fg(255), head), box_w)
+                ));
+                l.push(format!(
+                    "{}{}▌{}{}",
+                    lpad,
+                    fg(C_ACCENT),
+                    bg(24),
+                    pad_right(&format!("{}     {}", fg(117), it.desc), box_w)
+                ));
             } else {
                 l.push(format!("{} {}{}", lpad, fg(252), pad_right(&head, box_w)));
-                l.push(format!("{} {}{}", lpad, fg(C_MUTED), pad_right(&format!("     {}", it.desc), box_w)));
+                l.push(format!(
+                    "{} {}{}",
+                    lpad,
+                    fg(C_MUTED),
+                    pad_right(&format!("     {}", it.desc), box_w)
+                ));
             }
             l.push(rst().to_string());
         }
@@ -6643,7 +7866,16 @@ fn home_screen(term: &mut Term, groups: &[Group], items: &[Item], start: usize) 
         let tip = TIPS[(tick / 60) % TIPS.len()];
         l.push(center(&format!("{}💡 {}{}", fg(C_MUTED), tip, rst()), w));
         l.push(String::new());
-        l.push(center(&format!("{}{}{}{}", hint("↑↓", "wählen"), hint("Enter", "öffnen"), hint("1-9", "Direktwahl"), hint("q", "beenden")), w));
+        l.push(center(
+            &format!(
+                "{}{}{}{}",
+                hint("↑↓", "wählen"),
+                hint("Enter", "öffnen"),
+                hint("1-9", "Direktwahl"),
+                hint("q", "beenden")
+            ),
+            w,
+        ));
         term.draw(&l);
         tick += 1;
         match term.read_key() {
@@ -6676,9 +7908,17 @@ fn app_names(groups: &[Group]) -> Vec<String> {
 }
 
 /// Dienst + Optionen wählen (Zeitraum wird vom Aufrufer vorgegeben).
-fn pick_service_options(term: &mut Term, groups: &[Group], title: &str) -> Option<(AppSel, String, bool, bool, bool)> {
+fn pick_service_options(
+    term: &mut Term,
+    groups: &[Group],
+    title: &str,
+) -> Option<(AppSel, String, bool, bool, bool)> {
     let apps = app_names(groups);
-    let mut items: Vec<Item> = vec![item("🌍", "Alle Dienste", "alle Logs beider Ordner zusammen (empfohlen)")];
+    let mut items: Vec<Item> = vec![item(
+        "🌍",
+        "Alle Dienste",
+        "alle Logs beider Ordner zusammen (empfohlen)",
+    )];
     for a in &apps {
         let mut files = 0usize;
         let mut bytes = 0u64;
@@ -6688,18 +7928,44 @@ fn pick_service_options(term: &mut Term, groups: &[Group], title: &str) -> Optio
                 bytes += p.metadata().map(|m| m.len()).unwrap_or(0);
             }
         }
-        items.push(item("🧩", disp(a), &format!("{} Dateien · {}", files, fmt_bytes(bytes))));
+        items.push(item(
+            "🧩",
+            disp(a),
+            &format!("{} Dateien · {}", files, fmt_bytes(bytes)),
+        ));
     }
-    let c = chooser(term, title, "Welchen Dienst möchtest du auswerten?", &items, 0)?;
-    let (app, label) = if c == 0 { (AppSel::All, "Alle Dienste".to_string()) } else { (AppSel::Exact(apps[c - 1].clone()), disp(&apps[c - 1]).to_string()) };
+    let c = chooser(
+        term,
+        title,
+        "Welchen Dienst möchtest du auswerten?",
+        &items,
+        0,
+    )?;
+    let (app, label) = if c == 0 {
+        (AppSel::All, "Alle Dienste".to_string())
+    } else {
+        (
+            AppSel::Exact(apps[c - 1].clone()),
+            disp(&apps[c - 1]).to_string(),
+        )
+    };
     let opts = checklist(
         term,
         "Optionen",
         "Was soll in die Auswertung einfließen?",
         &[
-            ("rclone-Spam ausblenden".to_string(), "Sync-Rauschen von rclone-Clients herausfiltern".to_string()),
-            ("207 Multi-Status ausblenden".to_string(), "WebDAV-Erfolgsmeldungen (sehr häufig) ausblenden".to_string()),
-            ("Archive (.log.gz) einbeziehen".to_string(), "ältere, rotierte Logs mitlesen".to_string()),
+            (
+                "rclone-Spam ausblenden".to_string(),
+                "Sync-Rauschen von rclone-Clients herausfiltern".to_string(),
+            ),
+            (
+                "207 Multi-Status ausblenden".to_string(),
+                "WebDAV-Erfolgsmeldungen (sehr häufig) ausblenden".to_string(),
+            ),
+            (
+                "Archive (.log.gz) einbeziehen".to_string(),
+                "ältere, rotierte Logs mitlesen".to_string(),
+            ),
         ],
         &[true, true, true],
     )?;
@@ -6708,13 +7974,27 @@ fn pick_service_options(term: &mut Term, groups: &[Group], title: &str) -> Optio
 
 fn pick_scope(term: &mut Term, groups: &[Group], title: &str) -> Option<Scope> {
     let items = vec![
-        item("⏱", "Letzte Stunde", "für akute Fragen: was passiert gerade?"),
+        item(
+            "⏱",
+            "Letzte Stunde",
+            "für akute Fragen: was passiert gerade?",
+        ),
         item("📅", "Letzte 24 Stunden", "der letzte Tag"),
         item("🗓", "Letzte 7 Tage", "guter Standard für Trends"),
         item("📆", "Letzte 30 Tage", "ein Monat"),
-        item("♾", "Alles", "komplette Historie inkl. Archive (dauert länger)"),
+        item(
+            "♾",
+            "Alles",
+            "komplette Historie inkl. Archive (dauert länger)",
+        ),
     ];
-    let c = chooser(term, title, "Welchen Zeitraum möchtest du auswerten?", &items, 2)?;
+    let c = chooser(
+        term,
+        title,
+        "Welchen Zeitraum möchtest du auswerten?",
+        &items,
+        2,
+    )?;
     let (since, label) = match c {
         0 => (Some(now() - 3600.0), "letzte Stunde"),
         1 => (Some(now() - 86400.0), "letzte 24 Std."),
@@ -6723,20 +8003,50 @@ fn pick_scope(term: &mut Term, groups: &[Group], title: &str) -> Option<Scope> {
         _ => (None, "gesamte Historie"),
     };
     let (app, app_label, no_rclone, no_207, archives) = pick_service_options(term, groups, title)?;
-    Some(Scope { app, app_label, since, since_label: label.to_string(), no_rclone, no_207, archives })
+    Some(Scope {
+        app,
+        app_label,
+        since,
+        since_label: label.to_string(),
+        no_rclone,
+        no_207,
+        archives,
+    })
 }
 
 /// Lädt eine oder mehrere Zeitscheiben in einem Durchlauf (k-Wege-Merge wie im Dashboard).
-fn load_sessions(term: &mut Term, cfg: &RunCfg, sel: &Selection, ranges: &[(f64, f64)], labels: &[String]) -> Vec<Session> {
+fn load_sessions(
+    term: &mut Term,
+    cfg: &RunCfg,
+    sel: &Selection,
+    ranges: &[(f64, f64)],
+    labels: &[String],
+) -> Vec<Session> {
     let mut filter = cfg.filter.clone();
     let min_since = ranges.iter().map(|r| r.0).fold(f64::MAX, f64::min);
-    filter.since = if min_since > 0.0 && min_since < f64::MAX { Some(min_since) } else { None };
+    filter.since = if min_since > 0.0 && min_since < f64::MAX {
+        Some(min_since)
+    } else {
+        None
+    };
     let nfiles: usize = sel.jobs.iter().map(|(_, f)| f.len()).sum();
     let mut streams: Vec<Stream> = Vec::new();
     for (src, files) in &sel.jobs {
         let (tx, rx) = mpsc::channel::<Msg>();
-        spawn_worker(tx, *src, files.clone(), filter.clone(), cfg.access_only, true);
-        streams.push(Stream { rx, pending: None, done: false, audit: None });
+        spawn_worker(
+            tx,
+            *src,
+            files.clone(),
+            filter.clone(),
+            cfg.access_only,
+            true,
+        );
+        streams.push(Stream {
+            rx,
+            pending: None,
+            done: false,
+            audit: None,
+        });
     }
     let nsrc = sel.names.len();
     let mut sessions: Vec<Session> = ranges
@@ -6772,7 +8082,13 @@ fn load_sessions(term: &mut Term, cfg: &RunCfg, sel: &Selection, ranges: &[(f64,
             if let Some(p) = streams[i].pending.as_ref() {
                 let better = match best {
                     None => true,
-                    Some(b) => p.ts < streams[b].pending.as_ref().map(|r| r.ts).unwrap_or(f64::MAX),
+                    Some(b) => {
+                        p.ts < streams[b]
+                            .pending
+                            .as_ref()
+                            .map(|r| r.ts)
+                            .unwrap_or(f64::MAX)
+                    }
                 };
                 if better {
                     best = Some(i);
@@ -6803,7 +8119,14 @@ fn load_sessions(term: &mut Term, cfg: &RunCfg, sel: &Selection, ranges: &[(f64,
         if count % 4096 == 0 && last_draw.elapsed().as_millis() >= 90 {
             last_draw = Instant::now();
             tick += 1;
-            draw_loading(term, count, t0.elapsed().as_secs_f64(), nfiles, &labels.join("  ·  "), tick);
+            draw_loading(
+                term,
+                count,
+                t0.elapsed().as_secs_f64(),
+                nfiles,
+                &labels.join("  ·  "),
+                tick,
+            );
             // Abbruch mit q/Esc
             match term.read_key() {
                 Key::Esc | Key::Char('q') | Key::Quit => {
@@ -6850,21 +8173,46 @@ fn draw_loading(term: &mut Term, count: u64, secs: f64, nfiles: usize, label: &s
         l.push(center(&row, w));
     }
     l.push(String::new());
-    l.push(center(&format!("{}{}  Logs werden gelesen und ausgewertet …{}", fg(C_ACCENT), spinner(tick), rst()), w));
+    l.push(center(
+        &format!(
+            "{}{}  Logs werden gelesen und ausgewertet …{}",
+            fg(C_ACCENT),
+            spinner(tick),
+            rst()
+        ),
+        w,
+    ));
     l.push(String::new());
     let bw = 50.min(w.saturating_sub(10));
     let pos = tick % (bw * 2).max(1);
     let mut b = String::new();
     for i in 0..bw {
         let d = (i as isize - if pos < bw { pos } else { bw * 2 - pos } as isize).unsigned_abs();
-        let c = if d < 3 { 51 } else if d < 6 { 39 } else if d < 10 { 33 } else { 238 };
+        let c = if d < 3 {
+            51
+        } else if d < 6 {
+            39
+        } else if d < 10 {
+            33
+        } else {
+            238
+        };
         b.push_str(&format!("{}━", fg(c)));
     }
     l.push(center(&format!("{}{}", b, rst()), w));
     l.push(String::new());
     let rate = if secs > 0.0 { count as f64 / secs } else { 0.0 };
     l.push(center(
-        &format!("{}{}{} Requests · {} Dateien · {:.1} s · {} Zeilen/s{}", bold(), fmt_int(count), rst().to_string() + &fg(C_MUTED), nfiles, secs, fmt_int(rate as u64), rst()),
+        &format!(
+            "{}{}{} Requests · {} Dateien · {:.1} s · {} Zeilen/s{}",
+            bold(),
+            fmt_int(count),
+            rst().to_string() + &fg(C_MUTED),
+            nfiles,
+            secs,
+            fmt_int(rate as u64),
+            rst()
+        ),
         w,
     ));
     l.push(center(&format!("{}{}{}", fg(C_MUTED), label, rst()), w));
@@ -6929,7 +8277,11 @@ fn build_tabs(s: &Session, cmp: Option<(&Session, &str, &str)>, width: usize) ->
     timeline.extend(view_services_trend(s, width));
 
     let mut security = take(&["Sicherheit"]);
-    security.extend(section("Forensik: Einbruchs-Indikatoren & Anomalien", "🔎", width));
+    security.extend(section(
+        "Forensik: Einbruchs-Indikatoren & Anomalien",
+        "🔎",
+        width,
+    ));
     security.extend(fo_console(&findings, &s.names));
     security.extend(view_attackers(s, width));
     if !s.threat_lines.is_empty() {
@@ -6942,7 +8294,15 @@ fn build_tabs(s: &Session, cmp: Option<(&Session, &str, &str)>, width: usize) ->
 
     let mut data = take(&["Lesebilanz"]);
 
-    let mut traffic = take(&["Statuscodes", "Top IP", "Top Endpunkte", "Top Pfade", "Top Fehler", "Dauerverbindungen", "Größte einzelne"]);
+    let mut traffic = take(&[
+        "Statuscodes",
+        "Top IP",
+        "Top Endpunkte",
+        "Top Pfade",
+        "Top Fehler",
+        "Dauerverbindungen",
+        "Größte einzelne",
+    ]);
     // alles, was oben nicht untergebracht wurde, landet im Tab "Daten"
     for (i, (_, lines)) in secs.iter().enumerate() {
         if i > 0 && !used[i] {
@@ -6955,15 +8315,47 @@ fn build_tabs(s: &Session, cmp: Option<(&Session, &str, &str)>, width: usize) ->
 
     let mut tabs: Vec<Tab> = Vec::new();
     if let Some((prev, lc, lp)) = cmp {
-        tabs.push(Tab { title: "Vergleich".to_string(), icon: "⚖", lines: view_compare(s, prev, lc, lp, width) });
+        tabs.push(Tab {
+            title: "Vergleich".to_string(),
+            icon: "⚖",
+            lines: view_compare(s, prev, lc, lp, width),
+        });
     }
-    tabs.push(Tab { title: "Übersicht".to_string(), icon: "📊", lines: overview });
-    tabs.push(Tab { title: "Verlauf".to_string(), icon: "📈", lines: timeline });
-    tabs.push(Tab { title: "Sicherheit".to_string(), icon: "🛡", lines: security });
-    tabs.push(Tab { title: "Traffic".to_string(), icon: "🚦", lines: traffic });
-    tabs.push(Tab { title: "Performance".to_string(), icon: "⚡", lines: view_performance(s, width) });
-    tabs.push(Tab { title: "Clients".to_string(), icon: "📱", lines: clients });
-    tabs.push(Tab { title: "Daten".to_string(), icon: "🧾", lines: data });
+    tabs.push(Tab {
+        title: "Übersicht".to_string(),
+        icon: "📊",
+        lines: overview,
+    });
+    tabs.push(Tab {
+        title: "Verlauf".to_string(),
+        icon: "📈",
+        lines: timeline,
+    });
+    tabs.push(Tab {
+        title: "Sicherheit".to_string(),
+        icon: "🛡",
+        lines: security,
+    });
+    tabs.push(Tab {
+        title: "Traffic".to_string(),
+        icon: "🚦",
+        lines: traffic,
+    });
+    tabs.push(Tab {
+        title: "Performance".to_string(),
+        icon: "⚡",
+        lines: view_performance(s, width),
+    });
+    tabs.push(Tab {
+        title: "Clients".to_string(),
+        icon: "📱",
+        lines: clients,
+    });
+    tabs.push(Tab {
+        title: "Daten".to_string(),
+        icon: "🧾",
+        lines: data,
+    });
     tabs
 }
 
@@ -6974,7 +8366,15 @@ fn export_html_from(s: &Session) -> String {
         return "Kein Report: keine passenden Zeilen.".to_string();
     }
     let findings = s.fo.findings(&s.stats);
-    match write_html_report(&path, &s.stats, &s.names, &describe_filters(&s.filter), &findings, s.elapsed, s.audit.lines) {
+    match write_html_report(
+        &path,
+        &s.stats,
+        &s.names,
+        &describe_filters(&s.filter),
+        &findings,
+        s.elapsed,
+        s.audit.lines,
+    ) {
         Ok(()) => format!("🌐 HTML-Report gespeichert: {}", path),
         Err(e) => format!("Report konnte nicht geschrieben werden: {}", e),
     }
@@ -6986,47 +8386,118 @@ fn cockpit_session(term: &mut Term, groups: &[Group], start_tab_name: &str, comp
         // Zeitraum / Vergleichsperiode wählen
         let (scope, ranges, labels, lc, lp) = if compare {
             let items = vec![
-                item("📅", "Letzte 24 Stunden gegen die 24 Stunden davor", "schneller Tagesvergleich"),
-                item("🗓", "Letzte 7 Tage gegen die Vorwoche", "Wochentrend (empfohlen)"),
+                item(
+                    "📅",
+                    "Letzte 24 Stunden gegen die 24 Stunden davor",
+                    "schneller Tagesvergleich",
+                ),
+                item(
+                    "🗓",
+                    "Letzte 7 Tage gegen die Vorwoche",
+                    "Wochentrend (empfohlen)",
+                ),
                 item("📆", "Letzte 30 Tage gegen den Vormonat", "Monatstrend"),
-                item("☀", "Heute (UTC) gegen gestern", "heute ist noch unvollständig"),
-                item("⏱", "Letzte Stunde gegen die Stunde davor", "akute Veränderung"),
+                item(
+                    "☀",
+                    "Heute (UTC) gegen gestern",
+                    "heute ist noch unvollständig",
+                ),
+                item(
+                    "⏱",
+                    "Letzte Stunde gegen die Stunde davor",
+                    "akute Veränderung",
+                ),
             ];
-            let c = match chooser(term, "Vergleich", "Welche beiden Zeiträume sollen verglichen werden?", &items, 1) {
+            let c = match chooser(
+                term,
+                "Vergleich",
+                "Welche beiden Zeiträume sollen verglichen werden?",
+                &items,
+                1,
+            ) {
                 Some(c) => c,
                 None => return true,
             };
             let t = now();
             let (cur, prev, lc, lp): ((f64, f64), (f64, f64), &str, &str) = match c {
-                0 => ((t - 86400.0, f64::MAX), (t - 2.0 * 86400.0, t - 86400.0), "letzte 24 Std.", "24 Std. davor"),
-                1 => ((t - 7.0 * 86400.0, f64::MAX), (t - 14.0 * 86400.0, t - 7.0 * 86400.0), "letzte 7 Tage", "Vorwoche"),
-                2 => ((t - 30.0 * 86400.0, f64::MAX), (t - 60.0 * 86400.0, t - 30.0 * 86400.0), "letzte 30 Tage", "Vormonat"),
+                0 => (
+                    (t - 86400.0, f64::MAX),
+                    (t - 2.0 * 86400.0, t - 86400.0),
+                    "letzte 24 Std.",
+                    "24 Std. davor",
+                ),
+                1 => (
+                    (t - 7.0 * 86400.0, f64::MAX),
+                    (t - 14.0 * 86400.0, t - 7.0 * 86400.0),
+                    "letzte 7 Tage",
+                    "Vorwoche",
+                ),
+                2 => (
+                    (t - 30.0 * 86400.0, f64::MAX),
+                    (t - 60.0 * 86400.0, t - 30.0 * 86400.0),
+                    "letzte 30 Tage",
+                    "Vormonat",
+                ),
                 3 => {
                     let d0 = (t / 86400.0).floor() * 86400.0;
                     ((d0, f64::MAX), (d0 - 86400.0, d0), "heute", "gestern")
                 }
-                _ => ((t - 3600.0, f64::MAX), (t - 7200.0, t - 3600.0), "letzte Stunde", "Stunde davor"),
+                _ => (
+                    (t - 3600.0, f64::MAX),
+                    (t - 7200.0, t - 3600.0),
+                    "letzte Stunde",
+                    "Stunde davor",
+                ),
             };
-            let (app, app_label, no_rclone, no_207, archives) = match pick_service_options(term, groups, "Vergleich") {
-                Some(x) => x,
-                None => continue,
+            let (app, app_label, no_rclone, no_207, archives) =
+                match pick_service_options(term, groups, "Vergleich") {
+                    Some(x) => x,
+                    None => continue,
+                };
+            let sc = Scope {
+                app,
+                app_label,
+                since: Some(prev.0),
+                since_label: format!("{} vs. {}", lc, lp),
+                no_rclone,
+                no_207,
+                archives,
             };
-            let sc = Scope { app, app_label, since: Some(prev.0), since_label: format!("{} vs. {}", lc, lp), no_rclone, no_207, archives };
-            (sc, vec![prev, cur], vec![lp.to_string(), lc.to_string()], lc.to_string(), lp.to_string())
+            (
+                sc,
+                vec![prev, cur],
+                vec![lp.to_string(), lc.to_string()],
+                lc.to_string(),
+                lp.to_string(),
+            )
         } else {
             let sc = match pick_scope(term, groups, "Analyse-Cockpit") {
                 Some(s) => s,
                 None => return true,
             };
             let label = format!("{} · {}", sc.app_label, sc.since_label);
-            (sc, vec![(sc_since_or_zero(&None), f64::MAX)], vec![label], String::new(), String::new())
+            (
+                sc,
+                vec![(sc_since_or_zero(&None), f64::MAX)],
+                vec![label],
+                String::new(),
+                String::new(),
+            )
         };
-        let ranges: Vec<(f64, f64)> = if compare { ranges } else { vec![(scope.since.unwrap_or(0.0), f64::MAX)] };
+        let ranges: Vec<(f64, f64)> = if compare {
+            ranges
+        } else {
+            vec![(scope.since.unwrap_or(0.0), f64::MAX)]
+        };
         let cfg = scope_cfg(&scope, term.cols.saturating_sub(4));
         let sel = match select(groups, &cfg.app, cfg.archives) {
             Some(s) => s,
             None => {
-                message_box(term, "Keine Daten", &["Für diese Auswahl wurden keine Log-Dateien gefunden.".to_string()]);
+                message_box(
+                    term,
+                    "Keine Daten",
+                    &["Für diese Auswahl wurden keine Log-Dateien gefunden.".to_string()],
+                );
                 continue;
             }
         };
@@ -7038,14 +8509,30 @@ fn cockpit_session(term: &mut Term, groups: &[Group], start_tab_name: &str, comp
                 message_box(
                     term,
                     "Keine passenden Einträge",
-                    &["Im gewählten Zeitraum gibt es keine Zugriffe.".to_string(), "Tipp: größeren Zeitraum wählen oder 'Alles'.".to_string()],
+                    &[
+                        "Im gewählten Zeitraum gibt es keine Zugriffe.".to_string(),
+                        "Tipp: größeren Zeitraum wählen oder 'Alles'.".to_string(),
+                    ],
                 );
                 break 'reload;
             }
             let head = if compare {
-                format!("Vergleich {} ↔ {} · {} · {} Requests", lc, lp, scope.app_label, fmt_int(cur.stats.n))
+                format!(
+                    "Vergleich {} ↔ {} · {} · {} Requests",
+                    lc,
+                    lp,
+                    scope.app_label,
+                    fmt_int(cur.stats.n)
+                )
             } else {
-                format!("{} · {} · {} Requests · {} Dateien · {:.1} s", scope.app_label, scope.since_label, fmt_int(cur.stats.n), cur.nfiles, cur.elapsed)
+                format!(
+                    "{} · {} · {} Requests · {} Dateien · {:.1} s",
+                    scope.app_label,
+                    scope.since_label,
+                    fmt_int(cur.stats.n),
+                    cur.nfiles,
+                    cur.elapsed
+                )
             };
             let mut start_tab = if compare {
                 0
@@ -7110,12 +8597,36 @@ fn cockpit(groups: &[Group], dirs: &[String]) -> bool {
         None => return false,
     };
     let items = vec![
-        item("📊", "Analyse-Cockpit", "Dashboard in Tabs: Übersicht, Verlauf, Sicherheit, Performance, Clients …"),
-        item("🛡", "Security-Center", "Angreifer-Profile, Einbruchs-Indikatoren, Anomalien, Bedrohungs-Gedächtnis"),
-        item("⚖", "Vergleich", "Zeitraum gegen Vorzeitraum: was hat sich verändert?"),
-        item("🔴", "Live-Stream", "Echtzeit wie tail -f mit Angriffs-Wächter"),
-        item("📜", "Zeilen-Explorer", "Historie filtern und lesen (klassisches Filter-Menü)"),
-        item("🧪", "Selbsttest", "prüft Decoder und Parser gegen deine echten Logs, anonym"),
+        item(
+            "📊",
+            "Analyse-Cockpit",
+            "Dashboard in Tabs: Übersicht, Verlauf, Sicherheit, Performance, Clients …",
+        ),
+        item(
+            "🛡",
+            "Security-Center",
+            "Angreifer-Profile, Einbruchs-Indikatoren, Anomalien, Bedrohungs-Gedächtnis",
+        ),
+        item(
+            "⚖",
+            "Vergleich",
+            "Zeitraum gegen Vorzeitraum: was hat sich verändert?",
+        ),
+        item(
+            "🔴",
+            "Live-Stream",
+            "Echtzeit wie tail -f mit Angriffs-Wächter",
+        ),
+        item(
+            "📜",
+            "Zeilen-Explorer",
+            "Historie filtern und lesen (klassisches Filter-Menü)",
+        ),
+        item(
+            "🧪",
+            "Selbsttest",
+            "prüft Decoder und Parser gegen deine echten Logs, anonym",
+        ),
         item("🕰", "Klassisches Menü", "das bisherige Menü mit allen Modi"),
         item("❓", "Hilfe", "Kommandozeile und Tastenkürzel"),
     ];
@@ -7143,10 +8654,11 @@ fn cockpit(groups: &[Group], dirs: &[String]) -> bool {
                 }
             }
             3 => {
-                let (app, _l, no_rclone, no_207, _a) = match pick_service_options(&mut term, groups, "Live-Stream") {
-                    Some(x) => x,
-                    None => continue,
-                };
+                let (app, _l, no_rclone, no_207, _a) =
+                    match pick_service_options(&mut term, groups, "Live-Stream") {
+                        Some(x) => x,
+                        None => continue,
+                    };
                 let mut cfg = default_cfg();
                 cfg.mode = 2;
                 cfg.app = app;
@@ -7182,7 +8694,6 @@ fn cockpit(groups: &[Group], dirs: &[String]) -> bool {
     }
 }
 
-
 fn run_cfg(cfg: &RunCfg) {
     let groups = discover(&cfg.dirs);
     if groups.is_empty() {
@@ -7211,14 +8722,19 @@ fn main() {
         let mut dirs = default_dirs();
         if let Some(i) = args.iter().position(|a| a == "--dirs") {
             if let Some(v) = args.get(i + 1) {
-                dirs = v.split(':').filter(|x| !x.is_empty()).map(|x| x.to_string()).collect();
+                dirs = v
+                    .split(':')
+                    .filter(|x| !x.is_empty())
+                    .map(|x| x.to_string())
+                    .collect();
             }
         }
         run_selftest(&dirs, !args.iter().any(|a| a == "--no-python"));
         return;
     }
     let legacy = args.iter().any(|a| a == "--legacy");
-    let want_cockpit = args.iter().any(|a| a == "--cockpit") || (args.is_empty() && io::stdin().is_terminal() && io::stdout().is_terminal());
+    let want_cockpit = args.iter().any(|a| a == "--cockpit")
+        || (args.is_empty() && io::stdin().is_terminal() && io::stdout().is_terminal());
     let interactive = args.iter().any(|a| a == "-i" || a == "--interactive");
     let dirs0 = default_dirs();
     let groups = discover(&dirs0);
@@ -7387,7 +8903,139 @@ mod tests {
         // Huff::build, Fenster mit Ausgabepuffer vermischt). Testvektor: 90000 Byte
         // (3000 Byte Zufallsblock, 30x wiederholt), von gzip -6 erzeugt:
         // dynamische Huffman-Bloecke und Rueckverweise ueber die 64-KiB-Grenze.
-        let gz: &[u8] = &[31,139,8,0,17,252,222,106,0,255,237,214,73,182,27,57,12,68,209,181,18,36,216,130,205,254,71,255,165,188,3,143,99,80,62,101,89,169,100,3,4,238,140,253,226,166,254,214,181,94,198,76,197,239,206,59,207,156,78,41,239,248,27,171,188,120,215,107,206,230,51,173,234,167,215,30,233,165,56,105,215,153,82,126,101,223,87,235,216,22,251,164,103,117,222,122,7,79,88,142,151,211,27,173,204,211,91,226,61,135,79,214,182,150,143,247,119,94,239,209,189,229,246,222,234,213,124,159,186,119,172,93,195,251,14,127,107,166,225,171,31,62,89,113,234,57,241,222,24,249,220,30,17,121,207,213,230,94,145,114,95,101,173,212,75,202,53,151,212,219,156,229,166,230,205,78,77,211,70,157,239,180,179,106,158,243,189,89,111,178,57,243,186,173,21,127,237,221,233,175,183,250,186,119,155,157,53,240,206,187,139,231,231,179,175,25,182,125,84,31,189,198,76,222,239,29,105,183,25,171,243,252,41,126,236,68,243,125,115,231,27,121,110,43,103,175,196,58,131,3,92,47,178,223,60,91,158,201,154,165,25,55,183,58,251,171,41,242,26,119,76,31,190,71,46,53,114,44,91,102,44,188,215,157,216,211,91,197,222,58,121,214,82,103,229,192,214,110,103,204,25,252,78,73,183,239,212,239,108,221,114,174,237,102,247,236,165,167,91,31,43,123,182,124,5,39,81,172,189,234,221,57,44,214,178,218,75,172,61,141,55,170,217,237,151,223,105,201,155,167,244,242,104,195,170,141,59,79,73,163,207,182,226,122,63,197,220,184,148,108,252,210,44,44,171,120,181,86,247,184,107,79,238,229,69,248,110,220,179,47,190,56,168,133,122,222,44,173,114,238,39,108,228,232,111,91,189,189,245,125,199,155,118,26,133,51,57,187,226,101,212,93,42,53,118,56,159,211,83,182,184,133,139,62,243,91,227,228,160,88,91,143,246,206,141,53,168,180,53,220,168,45,10,227,58,183,178,222,141,19,179,140,91,168,176,212,184,81,14,196,98,68,189,197,125,222,188,118,177,201,211,173,141,203,7,148,226,119,241,101,174,8,42,241,213,179,110,137,211,173,176,129,105,59,206,142,251,214,51,179,82,251,10,107,163,217,172,156,231,227,31,221,168,128,219,188,199,158,94,207,72,173,44,78,167,243,238,107,92,217,102,185,189,141,84,40,106,163,116,249,2,117,114,169,75,206,252,156,219,30,69,178,169,244,194,111,248,178,220,173,221,91,18,231,149,203,125,41,83,69,117,231,241,194,108,213,218,231,43,84,71,100,90,109,183,49,119,226,7,191,87,172,91,7,203,124,158,233,216,224,229,62,78,230,235,220,190,85,106,214,89,234,89,109,209,200,253,230,156,130,91,57,253,208,7,65,91,176,57,170,140,31,9,91,135,202,246,196,93,246,76,35,20,174,191,205,149,105,166,206,217,121,167,60,87,219,199,205,235,245,197,177,236,202,51,51,61,106,195,27,21,20,237,24,93,194,197,90,43,105,58,213,243,186,109,27,198,153,248,120,141,171,105,44,151,2,79,28,202,157,195,191,190,102,187,17,246,136,147,62,137,3,227,52,19,215,201,253,246,67,204,208,33,237,113,117,36,204,183,15,218,150,27,157,59,247,180,191,214,228,182,222,41,255,54,152,232,78,222,20,212,68,95,201,79,230,168,173,247,221,105,209,61,207,12,86,123,127,27,171,70,169,123,180,76,205,148,70,20,17,47,52,212,185,187,45,206,162,151,234,20,203,56,149,251,206,206,93,24,93,114,234,53,126,146,31,223,223,226,115,235,191,126,31,101,113,150,173,158,205,45,14,91,119,177,170,206,129,25,75,50,106,211,42,17,88,86,39,125,216,18,45,227,103,212,113,190,48,105,45,119,246,72,21,114,173,182,175,125,157,154,122,102,143,180,193,201,189,78,227,192,222,107,231,229,32,27,115,163,228,102,35,151,210,89,165,207,113,55,143,103,146,212,191,82,219,223,173,151,231,197,140,24,103,69,217,201,220,206,89,156,136,59,218,116,42,230,43,231,215,105,149,218,232,46,190,147,104,101,47,108,195,163,92,155,188,231,80,237,36,152,69,237,227,248,152,203,189,83,11,125,20,251,94,149,190,117,216,23,128,95,85,57,187,93,209,199,126,196,243,170,139,237,112,134,17,101,206,196,130,70,236,254,40,223,26,148,12,141,203,174,102,188,125,40,247,71,133,143,181,136,241,222,105,144,87,123,42,116,230,102,41,196,30,117,96,153,205,215,66,230,219,240,204,101,110,238,228,165,75,76,17,53,251,151,191,249,145,3,109,116,82,155,39,27,219,159,252,230,168,116,119,99,60,209,186,133,158,54,98,61,210,229,114,218,153,165,16,69,60,218,119,126,135,11,120,245,18,11,230,223,221,85,70,6,249,222,222,220,55,93,43,180,55,161,195,19,233,189,74,79,246,124,57,130,194,220,243,57,232,141,71,146,77,66,168,180,252,13,195,196,31,20,121,148,151,57,181,59,131,201,54,131,189,48,209,6,161,72,226,188,201,160,107,196,250,164,49,130,8,231,138,106,62,65,112,178,243,112,42,140,102,15,46,139,1,124,41,147,213,124,53,162,116,81,62,181,238,213,110,26,135,108,28,151,143,88,20,45,124,50,57,179,217,236,43,236,209,227,206,50,191,32,33,109,8,124,227,90,230,96,62,206,99,118,78,34,213,25,27,155,122,34,138,203,123,116,96,235,203,57,23,242,35,83,144,148,44,193,29,185,49,138,24,76,76,19,251,110,96,251,121,151,137,116,59,255,95,9,82,18,153,137,223,47,83,102,190,221,9,191,233,95,62,190,71,248,28,238,197,115,142,130,30,206,87,17,222,26,229,187,151,149,185,203,215,118,220,73,165,143,136,17,146,154,65,62,122,161,244,232,149,65,116,126,193,6,54,10,185,77,133,149,76,36,70,45,251,59,153,71,142,210,49,217,222,93,70,45,5,1,198,228,163,228,179,173,214,11,104,104,223,9,51,108,242,162,109,223,247,233,248,226,253,59,227,111,166,114,108,99,144,73,225,139,68,39,153,143,99,133,67,70,93,154,154,0,108,140,0,39,253,217,231,105,177,99,215,76,225,209,6,39,91,170,188,112,84,70,87,24,183,16,59,159,146,227,120,35,206,30,145,242,74,161,74,32,14,127,43,140,175,183,231,30,5,2,37,134,46,149,206,188,187,155,254,232,94,94,57,140,64,218,135,38,94,132,20,164,104,244,238,26,196,17,185,247,242,151,119,78,145,16,92,155,41,55,106,167,216,75,174,148,35,109,64,221,51,7,60,14,100,34,211,8,24,166,109,255,134,69,12,94,185,156,83,78,149,249,254,77,6,174,166,69,37,53,152,173,157,240,228,40,51,21,87,243,45,101,70,154,99,208,156,8,169,167,213,153,164,81,99,209,57,131,255,2,104,112,170,55,165,206,212,43,123,222,130,180,112,218,68,36,167,13,170,169,132,59,83,129,114,197,55,15,33,36,198,193,225,192,8,11,66,228,25,101,133,163,238,252,98,195,25,207,167,245,204,36,222,110,136,141,179,105,153,17,189,94,51,172,96,116,53,19,129,76,34,152,173,231,125,15,116,96,60,49,232,41,145,150,7,67,157,73,95,246,151,176,95,40,177,209,67,192,85,142,248,92,146,220,71,190,35,115,24,135,40,169,84,54,207,113,163,119,115,29,149,249,197,65,211,223,52,18,112,97,236,20,94,81,40,136,243,233,229,125,55,12,184,72,195,148,236,193,72,168,200,201,141,50,8,144,217,91,204,224,143,92,75,57,95,166,116,102,22,219,104,251,147,141,211,95,144,224,148,184,123,112,129,52,41,107,159,153,254,91,231,145,52,4,26,199,12,65,147,1,29,226,132,134,238,32,217,129,119,163,141,54,203,216,204,1,184,72,178,178,73,106,232,23,62,137,220,186,182,22,253,68,171,6,166,108,216,149,36,227,75,228,140,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,46,183,203,237,114,187,220,254,63,110,255,3,83,174,54,192,144,95,1,0];
+        let gz: &[u8] = &[
+            31, 139, 8, 0, 17, 252, 222, 106, 0, 255, 237, 214, 73, 182, 27, 57, 12, 68, 209, 181,
+            18, 36, 216, 130, 205, 254, 71, 255, 165, 188, 3, 143, 99, 80, 62, 101, 89, 169, 100,
+            3, 4, 238, 140, 253, 226, 166, 254, 214, 181, 94, 198, 76, 197, 239, 206, 59, 207, 156,
+            78, 41, 239, 248, 27, 171, 188, 120, 215, 107, 206, 230, 51, 173, 234, 167, 215, 30,
+            233, 165, 56, 105, 215, 153, 82, 126, 101, 223, 87, 235, 216, 22, 251, 164, 103, 117,
+            222, 122, 7, 79, 88, 142, 151, 211, 27, 173, 204, 211, 91, 226, 61, 135, 79, 214, 182,
+            150, 143, 247, 119, 94, 239, 209, 189, 229, 246, 222, 234, 213, 124, 159, 186, 119,
+            172, 93, 195, 251, 14, 127, 107, 166, 225, 171, 31, 62, 89, 113, 234, 57, 241, 222, 24,
+            249, 220, 30, 17, 121, 207, 213, 230, 94, 145, 114, 95, 101, 173, 212, 75, 202, 53,
+            151, 212, 219, 156, 229, 166, 230, 205, 78, 77, 211, 70, 157, 239, 180, 179, 106, 158,
+            243, 189, 89, 111, 178, 57, 243, 186, 173, 21, 127, 237, 221, 233, 175, 183, 250, 186,
+            119, 155, 157, 53, 240, 206, 187, 139, 231, 231, 179, 175, 25, 182, 125, 84, 31, 189,
+            198, 76, 222, 239, 29, 105, 183, 25, 171, 243, 252, 41, 126, 236, 68, 243, 125, 115,
+            231, 27, 121, 110, 43, 103, 175, 196, 58, 131, 3, 92, 47, 178, 223, 60, 91, 158, 201,
+            154, 165, 25, 55, 183, 58, 251, 171, 41, 242, 26, 119, 76, 31, 190, 71, 46, 53, 114,
+            44, 91, 102, 44, 188, 215, 157, 216, 211, 91, 197, 222, 58, 121, 214, 82, 103, 229,
+            192, 214, 110, 103, 204, 25, 252, 78, 73, 183, 239, 212, 239, 108, 221, 114, 174, 237,
+            102, 247, 236, 165, 167, 91, 31, 43, 123, 182, 124, 5, 39, 81, 172, 189, 234, 221, 57,
+            44, 214, 178, 218, 75, 172, 61, 141, 55, 170, 217, 237, 151, 223, 105, 201, 155, 167,
+            244, 242, 104, 195, 170, 141, 59, 79, 73, 163, 207, 182, 226, 122, 63, 197, 220, 184,
+            148, 108, 252, 210, 44, 44, 171, 120, 181, 86, 247, 184, 107, 79, 238, 229, 69, 248,
+            110, 220, 179, 47, 190, 56, 168, 133, 122, 222, 44, 173, 114, 238, 39, 108, 228, 232,
+            111, 91, 189, 189, 245, 125, 199, 155, 118, 26, 133, 51, 57, 187, 226, 101, 212, 93,
+            42, 53, 118, 56, 159, 211, 83, 182, 184, 133, 139, 62, 243, 91, 227, 228, 160, 88, 91,
+            143, 246, 206, 141, 53, 168, 180, 53, 220, 168, 45, 10, 227, 58, 183, 178, 222, 141,
+            19, 179, 140, 91, 168, 176, 212, 184, 81, 14, 196, 98, 68, 189, 197, 125, 222, 188,
+            118, 177, 201, 211, 173, 141, 203, 7, 148, 226, 119, 241, 101, 174, 8, 42, 241, 213,
+            179, 110, 137, 211, 173, 176, 129, 105, 59, 206, 142, 251, 214, 51, 179, 82, 251, 10,
+            107, 163, 217, 172, 156, 231, 227, 31, 221, 168, 128, 219, 188, 199, 158, 94, 207, 72,
+            173, 44, 78, 167, 243, 238, 107, 92, 217, 102, 185, 189, 141, 84, 40, 106, 163, 116,
+            249, 2, 117, 114, 169, 75, 206, 252, 156, 219, 30, 69, 178, 169, 244, 194, 111, 248,
+            178, 220, 173, 221, 91, 18, 231, 149, 203, 125, 41, 83, 69, 117, 231, 241, 194, 108,
+            213, 218, 231, 43, 84, 71, 100, 90, 109, 183, 49, 119, 226, 7, 191, 87, 172, 91, 7,
+            203, 124, 158, 233, 216, 224, 229, 62, 78, 230, 235, 220, 190, 85, 106, 214, 89, 234,
+            89, 109, 209, 200, 253, 230, 156, 130, 91, 57, 253, 208, 7, 65, 91, 176, 57, 170, 140,
+            31, 9, 91, 135, 202, 246, 196, 93, 246, 76, 35, 20, 174, 191, 205, 149, 105, 166, 206,
+            217, 121, 167, 60, 87, 219, 199, 205, 235, 245, 197, 177, 236, 202, 51, 51, 61, 106,
+            195, 27, 21, 20, 237, 24, 93, 194, 197, 90, 43, 105, 58, 213, 243, 186, 109, 27, 198,
+            153, 248, 120, 141, 171, 105, 44, 151, 2, 79, 28, 202, 157, 195, 191, 190, 102, 187,
+            17, 246, 136, 147, 62, 137, 3, 227, 52, 19, 215, 201, 253, 246, 67, 204, 208, 33, 237,
+            113, 117, 36, 204, 183, 15, 218, 150, 27, 157, 59, 247, 180, 191, 214, 228, 182, 222,
+            41, 255, 54, 152, 232, 78, 222, 20, 212, 68, 95, 201, 79, 230, 168, 173, 247, 221, 105,
+            209, 61, 207, 12, 86, 123, 127, 27, 171, 70, 169, 123, 180, 76, 205, 148, 70, 20, 17,
+            47, 52, 212, 185, 187, 45, 206, 162, 151, 234, 20, 203, 56, 149, 251, 206, 206, 93, 24,
+            93, 114, 234, 53, 126, 146, 31, 223, 223, 226, 115, 235, 191, 126, 31, 101, 113, 150,
+            173, 158, 205, 45, 14, 91, 119, 177, 170, 206, 129, 25, 75, 50, 106, 211, 42, 17, 88,
+            86, 39, 125, 216, 18, 45, 227, 103, 212, 113, 190, 48, 105, 45, 119, 246, 72, 21, 114,
+            173, 182, 175, 125, 157, 154, 122, 102, 143, 180, 193, 201, 189, 78, 227, 192, 222,
+            107, 231, 229, 32, 27, 115, 163, 228, 102, 35, 151, 210, 89, 165, 207, 113, 55, 143,
+            103, 146, 212, 191, 82, 219, 223, 173, 151, 231, 197, 140, 24, 103, 69, 217, 201, 220,
+            206, 89, 156, 136, 59, 218, 116, 42, 230, 43, 231, 215, 105, 149, 218, 232, 46, 190,
+            147, 104, 101, 47, 108, 195, 163, 92, 155, 188, 231, 80, 237, 36, 152, 69, 237, 227,
+            248, 152, 203, 189, 83, 11, 125, 20, 251, 94, 149, 190, 117, 216, 23, 128, 95, 85, 57,
+            187, 93, 209, 199, 126, 196, 243, 170, 139, 237, 112, 134, 17, 101, 206, 196, 130, 70,
+            236, 254, 40, 223, 26, 148, 12, 141, 203, 174, 102, 188, 125, 40, 247, 71, 133, 143,
+            181, 136, 241, 222, 105, 144, 87, 123, 42, 116, 230, 102, 41, 196, 30, 117, 96, 153,
+            205, 215, 66, 230, 219, 240, 204, 101, 110, 238, 228, 165, 75, 76, 17, 53, 251, 151,
+            191, 249, 145, 3, 109, 116, 82, 155, 39, 27, 219, 159, 252, 230, 168, 116, 119, 99, 60,
+            209, 186, 133, 158, 54, 98, 61, 210, 229, 114, 218, 153, 165, 16, 69, 60, 218, 119,
+            126, 135, 11, 120, 245, 18, 11, 230, 223, 221, 85, 70, 6, 249, 222, 222, 220, 55, 93,
+            43, 180, 55, 161, 195, 19, 233, 189, 74, 79, 246, 124, 57, 130, 194, 220, 243, 57, 232,
+            141, 71, 146, 77, 66, 168, 180, 252, 13, 195, 196, 31, 20, 121, 148, 151, 57, 181, 59,
+            131, 201, 54, 131, 189, 48, 209, 6, 161, 72, 226, 188, 201, 160, 107, 196, 250, 164,
+            49, 130, 8, 231, 138, 106, 62, 65, 112, 178, 243, 112, 42, 140, 102, 15, 46, 139, 1,
+            124, 41, 147, 213, 124, 53, 162, 116, 81, 62, 181, 238, 213, 110, 26, 135, 108, 28,
+            151, 143, 88, 20, 45, 124, 50, 57, 179, 217, 236, 43, 236, 209, 227, 206, 50, 191, 32,
+            33, 109, 8, 124, 227, 90, 230, 96, 62, 206, 99, 118, 78, 34, 213, 25, 27, 155, 122, 34,
+            138, 203, 123, 116, 96, 235, 203, 57, 23, 242, 35, 83, 144, 148, 44, 193, 29, 185, 49,
+            138, 24, 76, 76, 19, 251, 110, 96, 251, 121, 151, 137, 116, 59, 255, 95, 9, 82, 18,
+            153, 137, 223, 47, 83, 102, 190, 221, 9, 191, 233, 95, 62, 190, 71, 248, 28, 238, 197,
+            115, 142, 130, 30, 206, 87, 17, 222, 26, 229, 187, 151, 149, 185, 203, 215, 118, 220,
+            73, 165, 143, 136, 17, 146, 154, 65, 62, 122, 161, 244, 232, 149, 65, 116, 126, 193, 6,
+            54, 10, 185, 77, 133, 149, 76, 36, 70, 45, 251, 59, 153, 71, 142, 210, 49, 217, 222,
+            93, 70, 45, 5, 1, 198, 228, 163, 228, 179, 173, 214, 11, 104, 104, 223, 9, 51, 108,
+            242, 162, 109, 223, 247, 233, 248, 226, 253, 59, 227, 111, 166, 114, 108, 99, 144, 73,
+            225, 139, 68, 39, 153, 143, 99, 133, 67, 70, 93, 154, 154, 0, 108, 140, 0, 39, 253,
+            217, 231, 105, 177, 99, 215, 76, 225, 209, 6, 39, 91, 170, 188, 112, 84, 70, 87, 24,
+            183, 16, 59, 159, 146, 227, 120, 35, 206, 30, 145, 242, 74, 161, 74, 32, 14, 127, 43,
+            140, 175, 183, 231, 30, 5, 2, 37, 134, 46, 149, 206, 188, 187, 155, 254, 232, 94, 94,
+            57, 140, 64, 218, 135, 38, 94, 132, 20, 164, 104, 244, 238, 26, 196, 17, 185, 247, 242,
+            151, 119, 78, 145, 16, 92, 155, 41, 55, 106, 167, 216, 75, 174, 148, 35, 109, 64, 221,
+            51, 7, 60, 14, 100, 34, 211, 8, 24, 166, 109, 255, 134, 69, 12, 94, 185, 156, 83, 78,
+            149, 249, 254, 77, 6, 174, 166, 69, 37, 53, 152, 173, 157, 240, 228, 40, 51, 21, 87,
+            243, 45, 101, 70, 154, 99, 208, 156, 8, 169, 167, 213, 153, 164, 81, 99, 209, 57, 131,
+            255, 2, 104, 112, 170, 55, 165, 206, 212, 43, 123, 222, 130, 180, 112, 218, 68, 36,
+            167, 13, 170, 169, 132, 59, 83, 129, 114, 197, 55, 15, 33, 36, 198, 193, 225, 192, 8,
+            11, 66, 228, 25, 101, 133, 163, 238, 252, 98, 195, 25, 207, 167, 245, 204, 36, 222,
+            110, 136, 141, 179, 105, 153, 17, 189, 94, 51, 172, 96, 116, 53, 19, 129, 76, 34, 152,
+            173, 231, 125, 15, 116, 96, 60, 49, 232, 41, 145, 150, 7, 67, 157, 73, 95, 246, 151,
+            176, 95, 40, 177, 209, 67, 192, 85, 142, 248, 92, 146, 220, 71, 190, 35, 115, 24, 135,
+            40, 169, 84, 54, 207, 113, 163, 119, 115, 29, 149, 249, 197, 65, 211, 223, 52, 18, 112,
+            97, 236, 20, 94, 81, 40, 136, 243, 233, 229, 125, 55, 12, 184, 72, 195, 148, 236, 193,
+            72, 168, 200, 201, 141, 50, 8, 144, 217, 91, 204, 224, 143, 92, 75, 57, 95, 166, 116,
+            102, 22, 219, 104, 251, 147, 141, 211, 95, 144, 224, 148, 184, 123, 112, 129, 52, 41,
+            107, 159, 153, 254, 91, 231, 145, 52, 4, 26, 199, 12, 65, 147, 1, 29, 226, 132, 134,
+            238, 32, 217, 129, 119, 163, 141, 54, 203, 216, 204, 1, 184, 72, 178, 178, 73, 106,
+            232, 23, 62, 137, 220, 186, 182, 22, 253, 68, 171, 6, 166, 108, 216, 149, 36, 227, 75,
+            228, 140, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46,
+            183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114,
+            187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183,
+            203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187,
+            220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203,
+            237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220,
+            46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237,
+            114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46,
+            183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114,
+            187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183,
+            203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187,
+            220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203,
+            237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220,
+            46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237,
+            114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46,
+            183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114,
+            187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183,
+            203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187,
+            220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203,
+            237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220,
+            46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237,
+            114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46,
+            183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114,
+            187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183,
+            203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187,
+            220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203,
+            237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220,
+            46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237,
+            114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46,
+            183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114,
+            187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183,
+            203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187,
+            220, 46, 183, 203, 237, 114, 187, 220, 46, 183, 203, 237, 114, 187, 220, 254, 63, 110,
+            255, 3, 83, 174, 54, 192, 144, 95, 1, 0,
+        ];
         for chunk in [1usize, 37, 4096, 1 << 20] {
             let mut dec = GzDecoder::new(std::io::Cursor::new(gz.to_vec()));
             let mut out = Vec::new();
@@ -7452,7 +9100,10 @@ mod tests {
 
     #[test]
     fn html_escaping() {
-        assert_eq!(html_esc("<img src=x onerror='a'>&\""), "&lt;img src=x onerror=&#39;a&#39;&gt;&amp;&quot;");
+        assert_eq!(
+            html_esc("<img src=x onerror='a'>&\""),
+            "&lt;img src=x onerror=&#39;a&#39;&gt;&amp;&quot;"
+        );
     }
 
     #[test]
@@ -7460,7 +9111,15 @@ mod tests {
         let mut fo = Forensics::new(1);
         // Brute Force: 10x 401, dann authentifizierter Erfolg
         for i in 0..10 {
-            fo.add(&mk(1000.0 + i as f64, "9.9.9.9", "/dav", 401, 5, "-", "GET"));
+            fo.add(&mk(
+                1000.0 + i as f64,
+                "9.9.9.9",
+                "/dav",
+                401,
+                5,
+                "-",
+                "GET",
+            ));
         }
         fo.add(&mk(1020.0, "9.9.9.9", "/dav", 207, 5, "alice", "GET"));
         // Legitimer Client: 401 -> Erfolg im Wechsel darf nichts melden
@@ -7499,8 +9158,20 @@ mod tests {
         for h in 0..240i64 {
             let n = if h == 6 * 24 + 12 { 2000 } else { 50 };
             for k in 0..n {
-                let ip = if n == 2000 && k % 10 != 0 { "6.6.6.6" } else { "1.1.1.1" };
-                let r = mk((h * 3600 + (k as i64 % 3600)) as f64, ip, "/", 200, 1, "-", "GET");
+                let ip = if n == 2000 && k % 10 != 0 {
+                    "6.6.6.6"
+                } else {
+                    "1.1.1.1"
+                };
+                let r = mk(
+                    (h * 3600 + (k as i64 % 3600)) as f64,
+                    ip,
+                    "/",
+                    200,
+                    1,
+                    "-",
+                    "GET",
+                );
                 st.add(&r);
                 fo.add(&r);
             }
@@ -7520,7 +9191,15 @@ mod tests {
     fn html_report_is_safe() {
         let mut st = Stats::new(1);
         let mut fo = Forensics::new(1);
-        let r = mk(1_700_000_000.0, "<b>1.1.1.1</b>", "/<script>alert(1)</script>.env", 200, 5, "-", "GET");
+        let r = mk(
+            1_700_000_000.0,
+            "<b>1.1.1.1</b>",
+            "/<script>alert(1)</script>.env",
+            200,
+            5,
+            "-",
+            "GET",
+        );
         st.add(&r);
         fo.add(&r);
         let f = fo.findings(&st);
@@ -7538,7 +9217,156 @@ mod tests {
     fn gzip_multi_member_dynamic() {
         // Zwei aneinandergehaengte gzip-Member (cat a.gz b.gz), je dynamische Huffman-Bloecke.
         // Regression: Restbits des ersten Members verfaelschten den zweiten.
-        let gz: &[u8] = &[31,139,8,0,155,189,223,106,0,255,237,149,201,145,36,49,8,69,239,88,129,107,98,71,254,27,208,47,203,134,62,106,14,29,19,89,18,130,191,240,171,165,122,188,231,90,216,221,35,50,99,167,143,251,169,210,158,154,10,17,221,240,56,55,53,69,143,107,73,158,185,97,33,215,220,206,245,46,95,27,43,231,75,168,167,142,137,199,141,56,214,62,89,188,161,110,122,221,87,92,116,202,142,248,198,157,240,61,222,58,33,126,162,142,103,91,170,204,210,195,209,149,51,181,33,167,87,119,175,230,170,214,165,169,236,57,67,83,185,93,106,151,83,190,53,18,39,214,157,234,26,227,28,212,236,176,82,234,132,87,120,50,138,74,81,248,108,199,61,86,116,110,92,158,185,178,94,76,188,30,212,156,155,87,77,214,106,40,161,87,106,124,239,172,171,72,51,159,230,169,190,220,230,126,94,179,175,61,41,49,239,216,105,237,72,85,206,118,123,211,168,116,222,174,61,157,34,81,70,95,244,50,66,219,160,17,57,182,214,1,130,201,236,62,220,31,229,53,141,248,144,50,142,216,173,107,9,78,171,98,125,123,253,192,80,115,250,107,8,36,235,70,117,205,89,245,218,116,235,163,119,117,114,250,99,99,47,188,253,254,238,201,58,57,227,242,253,70,63,179,23,136,105,2,224,45,180,91,90,6,56,239,17,184,164,226,167,141,140,97,174,56,188,74,161,79,33,71,171,196,91,182,228,142,1,254,105,171,173,232,186,45,32,9,209,220,2,199,129,112,81,61,80,59,116,101,124,202,114,104,164,20,191,85,220,132,181,6,188,52,78,129,18,180,248,64,35,83,231,38,23,208,30,227,5,186,243,252,254,57,0,104,59,248,124,16,124,221,246,53,38,71,125,59,238,183,111,38,141,245,174,38,32,32,2,153,222,91,101,43,233,60,41,39,140,183,15,220,30,16,244,239,86,248,13,8,253,152,197,14,126,228,102,119,200,112,138,34,99,22,128,243,117,10,105,87,47,253,25,8,140,198,133,117,212,207,119,164,30,128,191,150,31,40,39,23,70,169,227,19,136,48,19,255,32,228,102,62,51,219,253,57,196,205,242,135,48,212,64,65,46,23,153,29,69,100,95,128,69,233,72,98,185,165,254,245,226,92,151,44,19,131,169,70,202,223,25,220,214,116,112,142,227,92,112,75,16,241,162,2,98,236,64,19,38,83,9,209,180,202,120,248,176,241,76,128,216,226,224,193,4,157,216,1,221,251,1,42,192,246,109,60,101,45,199,25,74,193,115,176,76,148,200,103,111,132,13,133,42,62,14,126,11,100,75,139,56,247,179,158,227,156,209,225,216,6,27,160,186,207,4,35,199,245,104,46,157,186,73,21,84,48,183,91,97,215,175,125,86,189,136,225,3,108,246,219,19,108,30,164,113,232,20,127,130,43,250,99,82,15,99,138,131,4,190,58,8,20,71,168,37,91,3,156,247,123,128,181,132,166,81,56,88,226,162,98,93,97,80,255,140,82,244,15,140,140,154,40,25,57,33,122,147,79,33,0,206,116,183,15,0,24,240,23,144,99,99,99,160,76,253,225,114,166,175,4,155,107,89,58,206,154,131,172,40,20,90,160,192,95,22,64,227,45,190,158,111,93,198,73,118,0,11,101,4,57,193,105,102,176,188,128,11,37,176,37,28,3,119,242,115,127,117,121,4,218,224,30,35,245,231,154,79,142,205,250,99,47,212,45,195,62,104,19,1,209,49,218,195,35,232,5,115,176,160,7,247,179,247,216,43,208,140,40,5,176,216,35,60,134,136,168,188,253,173,231,111,233,240,221,216,181,252,246,81,137,64,132,37,158,55,15,30,133,83,41,165,39,128,79,124,128,146,240,212,221,132,21,1,35,56,62,141,249,62,110,51,244,51,38,18,217,79,189,197,28,1,137,224,7,219,130,179,65,141,101,203,148,80,236,163,202,154,49,165,199,74,159,79,13,236,90,152,3,125,220,200,138,69,73,35,151,173,193,178,199,76,144,143,36,113,162,127,147,42,99,210,146,178,4,177,139,146,24,67,155,203,10,139,9,182,49,179,27,234,70,15,200,30,58,7,117,85,203,103,61,218,228,85,254,59,117,62,234,227,179,156,33,226,228,145,23,120,47,240,94,224,189,192,123,129,247,2,239,5,222,11,188,23,120,47,240,94,224,189,192,123,129,247,2,239,5,222,11,188,23,120,47,240,94,224,189,192,123,129,247,2,239,5,222,11,188,23,120,47,240,94,224,189,192,123,129,247,2,239,5,222,11,188,23,120,47,240,94,224,189,192,123,129,247,2,239,5,222,11,188,23,120,255,31,120,127,54,3,89,144,151,48,0,0,31,139,8,0,155,189,223,106,2,255,237,150,75,118,37,49,8,67,231,172,130,253,153,159,193,251,63,185,188,77,100,82,125,186,211,73,94,149,13,66,18,210,190,166,150,57,147,42,167,43,43,166,69,36,95,143,156,202,118,241,180,28,243,238,137,55,207,234,168,232,201,123,237,197,181,107,118,227,121,30,175,91,202,81,114,179,85,242,216,155,177,123,44,164,121,250,132,73,20,31,220,171,25,19,89,220,196,73,231,222,116,203,40,159,58,73,1,146,157,209,29,117,31,239,198,171,125,220,228,241,237,235,243,78,95,233,35,239,158,169,17,57,175,30,231,88,204,49,165,19,110,187,212,123,41,164,40,126,164,38,159,141,245,246,208,151,15,178,75,98,60,230,198,121,57,197,121,90,229,207,66,207,220,75,153,239,217,115,191,109,239,170,76,202,132,78,248,185,17,97,197,151,61,156,187,230,54,85,29,128,242,189,104,251,16,163,54,5,18,225,176,62,231,202,40,149,94,191,185,253,81,209,149,107,193,211,252,1,237,234,233,22,187,66,241,114,206,227,254,247,248,95,52,51,207,11,10,158,114,117,139,122,225,29,55,212,61,98,134,67,41,49,37,153,89,218,123,249,192,108,234,209,50,247,187,50,62,177,17,183,81,32,72,80,57,76,40,220,46,55,112,157,159,120,91,9,147,19,134,82,190,72,50,50,31,63,254,170,139,7,78,116,86,71,234,101,176,92,44,74,103,18,60,210,244,103,147,183,24,245,169,184,93,86,213,140,23,220,222,139,125,65,138,87,64,196,245,137,12,172,225,147,112,57,23,90,41,32,49,81,229,168,39,109,115,244,61,101,170,149,75,26,111,96,8,186,29,9,158,145,5,57,46,76,185,53,76,197,227,64,61,233,76,47,177,2,137,230,41,96,117,232,114,129,38,224,45,132,40,40,122,98,248,230,78,2,51,55,158,226,213,226,98,186,18,11,167,190,84,24,189,68,164,87,168,86,90,0,10,43,38,70,56,166,29,176,114,78,50,10,208,118,216,250,32,208,108,133,204,74,16,0,85,222,91,222,218,188,111,189,3,134,17,103,103,148,145,247,100,67,44,113,55,228,16,53,231,169,175,210,188,24,41,165,251,130,201,253,79,199,115,92,213,211,231,0,9,234,66,14,40,199,206,146,149,119,131,114,25,62,99,9,200,13,21,30,130,228,119,160,77,85,59,176,215,52,165,51,116,4,115,1,192,97,37,99,144,3,193,40,132,169,188,190,94,220,85,72,161,143,183,51,118,136,208,43,108,136,103,126,64,14,169,33,246,223,176,80,74,137,135,204,129,120,112,105,26,70,194,178,123,32,126,88,171,95,250,112,106,230,182,210,133,134,83,236,28,77,59,186,229,67,58,174,65,1,112,47,235,128,35,191,103,130,88,74,142,158,149,53,68,77,125,134,88,146,97,82,186,34,138,196,94,78,7,192,151,74,44,54,156,113,152,105,44,125,188,70,165,2,107,168,177,39,160,120,0,238,226,88,140,153,241,112,61,237,241,3,189,189,180,25,0,165,124,200,65,245,232,10,95,130,96,111,93,38,17,72,225,60,9,69,172,250,113,42,104,106,153,233,236,69,184,13,18,51,172,81,159,243,53,184,237,136,116,160,109,142,199,62,252,46,149,179,0,222,108,229,195,160,150,216,221,75,118,252,44,247,159,190,237,15,15,121,180,99,64,103,192,172,24,3,163,157,211,200,195,152,32,158,16,224,139,126,21,0,214,93,19,71,133,148,77,91,198,212,102,240,8,16,94,59,133,5,200,109,171,0,72,120,159,12,23,179,52,167,63,60,100,129,121,252,227,23,74,63,137,166,224,120,109,161,177,244,2,206,149,73,252,6,153,123,61,109,152,199,50,53,113,28,212,41,130,253,227,141,203,25,213,11,250,37,253,142,79,250,234,48,49,209,1,61,88,25,171,47,218,1,217,119,43,31,156,132,138,181,134,163,244,5,21,232,138,126,94,225,167,28,160,120,231,204,145,203,239,113,63,219,194,51,215,71,4,156,129,189,83,98,29,137,135,253,41,190,44,179,114,199,110,2,205,184,175,133,174,187,142,162,244,129,36,53,32,128,255,210,36,244,216,6,29,143,196,1,33,28,188,77,28,153,31,250,9,158,119,40,168,177,216,70,98,252,168,152,35,152,83,2,163,1,105,180,126,81,148,194,143,64,195,203,209,230,28,236,84,152,73,115,255,13,86,28,107,1,53,50,99,24,250,118,215,97,186,56,51,134,134,215,207,218,191,173,33,45,76,161,120,180,179,184,96,47,92,194,45,241,132,195,48,120,147,82,129,103,0,127,28,123,2,146,100,42,128,73,7,224,192,193,59,12,199,86,46,12,199,5,241,2,252,151,235,84,169,20,249,28,236,5,23,110,104,213,176,35,118,71,3,3,248,236,102,126,72,26,124,30,85,2,1,114,231,192,85,9,123,239,80,28,15,83,9,7,192,184,208,238,94,37,195,111,244,15,204,184,130,34,35,28,110,232,21,186,193,98,186,199,132,208,50,12,125,0,199,201,0,121,241,187,125,204,113,89,228,182,27,242,186,173,122,215,33,151,88,156,198,19,221,112,28,51,159,125,135,215,161,35,195,132,87,88,6,131,130,32,189,239,2,93,73,65,121,195,50,29,195,208,179,214,13,143,137,25,152,30,110,71,145,87,87,146,230,16,39,24,220,195,242,126,166,192,236,48,115,216,183,67,216,221,26,219,21,141,158,101,176,110,153,187,11,96,10,222,110,248,211,214,243,144,93,81,51,110,98,108,26,12,157,53,192,2,129,144,72,142,53,30,56,40,127,97,108,19,11,48,95,54,46,133,6,210,42,214,239,221,124,0,15,57,128,225,110,8,154,141,44,136,208,239,58,239,33,85,16,56,58,215,228,224,212,94,229,252,140,7,140,34,45,220,103,221,112,123,121,40,39,183,86,180,65,237,240,129,53,138,211,88,254,10,102,56,236,39,193,232,28,65,96,207,116,178,3,228,12,140,147,217,176,245,24,37,172,99,113,211,26,210,74,18,144,109,226,17,70,184,182,4,175,183,58,182,94,111,25,180,78,241,233,107,162,139,32,11,147,137,237,81,244,14,247,11,162,82,18,89,131,157,106,56,160,220,161,114,26,39,219,189,253,52,214,159,241,45,62,192,72,241,60,188,27,63,224,118,32,103,215,255,224,10,224,188,248,221,2,139,64,17,48,46,137,201,92,66,28,252,160,102,250,231,67,132,131,63,224,162,244,69,169,84,67,67,248,50,131,3,81,2,141,205,226,178,54,201,224,222,38,14,14,34,120,33,27,228,117,7,51,3,215,252,229,188,135,73,98,179,248,55,25,0,118,33,36,236,150,112,187,156,158,245,197,29,72,46,19,12,32,16,5,214,163,191,112,87,27,211,206,166,0,140,237,103,202,191,81,162,24,106,0,25,182,1,222,130,28,123,211,151,208,242,193,8,96,62,7,179,69,48,8,248,75,76,146,95,164,220,141,11,157,152,26,50,184,107,1,119,205,15,83,72,174,164,60,162,152,226,63,68,58,44,22,254,17,19,122,87,58,68,100,107,225,26,36,143,93,220,250,197,246,47,182,127,177,253,139,237,95,108,255,98,251,23,219,191,216,254,197,246,47,182,127,177,253,139,237,95,108,255,98,251,23,219,191,216,254,197,246,47,182,127,177,253,139,237,95,108,255,98,251,23,219,191,216,254,197,246,47,182,127,177,253,139,237,95,108,255,98,251,23,219,191,216,254,197,246,47,182,127,177,253,139,237,95,108,255,98,251,23,219,191,216,254,197,246,47,182,127,177,253,139,237,95,108,255,98,251,63,199,246,63,140,240,55,119,147,58,0,0];
+        let gz: &[u8] = &[
+            31, 139, 8, 0, 155, 189, 223, 106, 0, 255, 237, 149, 201, 145, 36, 49, 8, 69, 239, 88,
+            129, 107, 98, 71, 254, 27, 208, 47, 203, 134, 62, 106, 14, 29, 19, 89, 18, 130, 191,
+            240, 171, 165, 122, 188, 231, 90, 216, 221, 35, 50, 99, 167, 143, 251, 169, 210, 158,
+            154, 10, 17, 221, 240, 56, 55, 53, 69, 143, 107, 73, 158, 185, 97, 33, 215, 220, 206,
+            245, 46, 95, 27, 43, 231, 75, 168, 167, 142, 137, 199, 141, 56, 214, 62, 89, 188, 161,
+            110, 122, 221, 87, 92, 116, 202, 142, 248, 198, 157, 240, 61, 222, 58, 33, 126, 162,
+            142, 103, 91, 170, 204, 210, 195, 209, 149, 51, 181, 33, 167, 87, 119, 175, 230, 170,
+            214, 165, 169, 236, 57, 67, 83, 185, 93, 106, 151, 83, 190, 53, 18, 39, 214, 157, 234,
+            26, 227, 28, 212, 236, 176, 82, 234, 132, 87, 120, 50, 138, 74, 81, 248, 108, 199, 61,
+            86, 116, 110, 92, 158, 185, 178, 94, 76, 188, 30, 212, 156, 155, 87, 77, 214, 106, 40,
+            161, 87, 106, 124, 239, 172, 171, 72, 51, 159, 230, 169, 190, 220, 230, 126, 94, 179,
+            175, 61, 41, 49, 239, 216, 105, 237, 72, 85, 206, 118, 123, 211, 168, 116, 222, 174,
+            61, 157, 34, 81, 70, 95, 244, 50, 66, 219, 160, 17, 57, 182, 214, 1, 130, 201, 236, 62,
+            220, 31, 229, 53, 141, 248, 144, 50, 142, 216, 173, 107, 9, 78, 171, 98, 125, 123, 253,
+            192, 80, 115, 250, 107, 8, 36, 235, 70, 117, 205, 89, 245, 218, 116, 235, 163, 119,
+            117, 114, 250, 99, 99, 47, 188, 253, 254, 238, 201, 58, 57, 227, 242, 253, 70, 63, 179,
+            23, 136, 105, 2, 224, 45, 180, 91, 90, 6, 56, 239, 17, 184, 164, 226, 167, 141, 140,
+            97, 174, 56, 188, 74, 161, 79, 33, 71, 171, 196, 91, 182, 228, 142, 1, 254, 105, 171,
+            173, 232, 186, 45, 32, 9, 209, 220, 2, 199, 129, 112, 81, 61, 80, 59, 116, 101, 124,
+            202, 114, 104, 164, 20, 191, 85, 220, 132, 181, 6, 188, 52, 78, 129, 18, 180, 248, 64,
+            35, 83, 231, 38, 23, 208, 30, 227, 5, 186, 243, 252, 254, 57, 0, 104, 59, 248, 124, 16,
+            124, 221, 246, 53, 38, 71, 125, 59, 238, 183, 111, 38, 141, 245, 174, 38, 32, 32, 2,
+            153, 222, 91, 101, 43, 233, 60, 41, 39, 140, 183, 15, 220, 30, 16, 244, 239, 86, 248,
+            13, 8, 253, 152, 197, 14, 126, 228, 102, 119, 200, 112, 138, 34, 99, 22, 128, 243, 117,
+            10, 105, 87, 47, 253, 25, 8, 140, 198, 133, 117, 212, 207, 119, 164, 30, 128, 191, 150,
+            31, 40, 39, 23, 70, 169, 227, 19, 136, 48, 19, 255, 32, 228, 102, 62, 51, 219, 253, 57,
+            196, 205, 242, 135, 48, 212, 64, 65, 46, 23, 153, 29, 69, 100, 95, 128, 69, 233, 72,
+            98, 185, 165, 254, 245, 226, 92, 151, 44, 19, 131, 169, 70, 202, 223, 25, 220, 214,
+            116, 112, 142, 227, 92, 112, 75, 16, 241, 162, 2, 98, 236, 64, 19, 38, 83, 9, 209, 180,
+            202, 120, 248, 176, 241, 76, 128, 216, 226, 224, 193, 4, 157, 216, 1, 221, 251, 1, 42,
+            192, 246, 109, 60, 101, 45, 199, 25, 74, 193, 115, 176, 76, 148, 200, 103, 111, 132,
+            13, 133, 42, 62, 14, 126, 11, 100, 75, 139, 56, 247, 179, 158, 227, 156, 209, 225, 216,
+            6, 27, 160, 186, 207, 4, 35, 199, 245, 104, 46, 157, 186, 73, 21, 84, 48, 183, 91, 97,
+            215, 175, 125, 86, 189, 136, 225, 3, 108, 246, 219, 19, 108, 30, 164, 113, 232, 20,
+            127, 130, 43, 250, 99, 82, 15, 99, 138, 131, 4, 190, 58, 8, 20, 71, 168, 37, 91, 3,
+            156, 247, 123, 128, 181, 132, 166, 81, 56, 88, 226, 162, 98, 93, 97, 80, 255, 140, 82,
+            244, 15, 140, 140, 154, 40, 25, 57, 33, 122, 147, 79, 33, 0, 206, 116, 183, 15, 0, 24,
+            240, 23, 144, 99, 99, 99, 160, 76, 253, 225, 114, 166, 175, 4, 155, 107, 89, 58, 206,
+            154, 131, 172, 40, 20, 90, 160, 192, 95, 22, 64, 227, 45, 190, 158, 111, 93, 198, 73,
+            118, 0, 11, 101, 4, 57, 193, 105, 102, 176, 188, 128, 11, 37, 176, 37, 28, 3, 119, 242,
+            115, 127, 117, 121, 4, 218, 224, 30, 35, 245, 231, 154, 79, 142, 205, 250, 99, 47, 212,
+            45, 195, 62, 104, 19, 1, 209, 49, 218, 195, 35, 232, 5, 115, 176, 160, 7, 247, 179,
+            247, 216, 43, 208, 140, 40, 5, 176, 216, 35, 60, 134, 136, 168, 188, 253, 173, 231,
+            111, 233, 240, 221, 216, 181, 252, 246, 81, 137, 64, 132, 37, 158, 55, 15, 30, 133, 83,
+            41, 165, 39, 128, 79, 124, 128, 146, 240, 212, 221, 132, 21, 1, 35, 56, 62, 141, 249,
+            62, 110, 51, 244, 51, 38, 18, 217, 79, 189, 197, 28, 1, 137, 224, 7, 219, 130, 179, 65,
+            141, 101, 203, 148, 80, 236, 163, 202, 154, 49, 165, 199, 74, 159, 79, 13, 236, 90,
+            152, 3, 125, 220, 200, 138, 69, 73, 35, 151, 173, 193, 178, 199, 76, 144, 143, 36, 113,
+            162, 127, 147, 42, 99, 210, 146, 178, 4, 177, 139, 146, 24, 67, 155, 203, 10, 139, 9,
+            182, 49, 179, 27, 234, 70, 15, 200, 30, 58, 7, 117, 85, 203, 103, 61, 218, 228, 85,
+            254, 59, 117, 62, 234, 227, 179, 156, 33, 226, 228, 145, 23, 120, 47, 240, 94, 224,
+            189, 192, 123, 129, 247, 2, 239, 5, 222, 11, 188, 23, 120, 47, 240, 94, 224, 189, 192,
+            123, 129, 247, 2, 239, 5, 222, 11, 188, 23, 120, 47, 240, 94, 224, 189, 192, 123, 129,
+            247, 2, 239, 5, 222, 11, 188, 23, 120, 47, 240, 94, 224, 189, 192, 123, 129, 247, 2,
+            239, 5, 222, 11, 188, 23, 120, 47, 240, 94, 224, 189, 192, 123, 129, 247, 2, 239, 5,
+            222, 11, 188, 23, 120, 255, 31, 120, 127, 54, 3, 89, 144, 151, 48, 0, 0, 31, 139, 8, 0,
+            155, 189, 223, 106, 2, 255, 237, 150, 75, 118, 37, 49, 8, 67, 231, 172, 130, 253, 153,
+            159, 193, 251, 63, 185, 188, 77, 100, 82, 125, 186, 211, 73, 94, 149, 13, 66, 18, 210,
+            190, 166, 150, 57, 147, 42, 167, 43, 43, 166, 69, 36, 95, 143, 156, 202, 118, 241, 180,
+            28, 243, 238, 137, 55, 207, 234, 168, 232, 201, 123, 237, 197, 181, 107, 118, 227, 121,
+            30, 175, 91, 202, 81, 114, 179, 85, 242, 216, 155, 177, 123, 44, 164, 121, 250, 132,
+            73, 20, 31, 220, 171, 25, 19, 89, 220, 196, 73, 231, 222, 116, 203, 40, 159, 58, 73, 1,
+            146, 157, 209, 29, 117, 31, 239, 198, 171, 125, 220, 228, 241, 237, 235, 243, 78, 95,
+            233, 35, 239, 158, 169, 17, 57, 175, 30, 231, 88, 204, 49, 165, 19, 110, 187, 212, 123,
+            41, 164, 40, 126, 164, 38, 159, 141, 245, 246, 208, 151, 15, 178, 75, 98, 60, 230, 198,
+            121, 57, 197, 121, 90, 229, 207, 66, 207, 220, 75, 153, 239, 217, 115, 191, 109, 239,
+            170, 76, 202, 132, 78, 248, 185, 17, 97, 197, 151, 61, 156, 187, 230, 54, 85, 29, 128,
+            242, 189, 104, 251, 16, 163, 54, 5, 18, 225, 176, 62, 231, 202, 40, 149, 94, 191, 185,
+            253, 81, 209, 149, 107, 193, 211, 252, 1, 237, 234, 233, 22, 187, 66, 241, 114, 206,
+            227, 254, 247, 248, 95, 52, 51, 207, 11, 10, 158, 114, 117, 139, 122, 225, 29, 55, 212,
+            61, 98, 134, 67, 41, 49, 37, 153, 89, 218, 123, 249, 192, 108, 234, 209, 50, 247, 187,
+            50, 62, 177, 17, 183, 81, 32, 72, 80, 57, 76, 40, 220, 46, 55, 112, 157, 159, 120, 91,
+            9, 147, 19, 134, 82, 190, 72, 50, 50, 31, 63, 254, 170, 139, 7, 78, 116, 86, 71, 234,
+            101, 176, 92, 44, 74, 103, 18, 60, 210, 244, 103, 147, 183, 24, 245, 169, 184, 93, 86,
+            213, 140, 23, 220, 222, 139, 125, 65, 138, 87, 64, 196, 245, 137, 12, 172, 225, 147,
+            112, 57, 23, 90, 41, 32, 49, 81, 229, 168, 39, 109, 115, 244, 61, 101, 170, 149, 75,
+            26, 111, 96, 8, 186, 29, 9, 158, 145, 5, 57, 46, 76, 185, 53, 76, 197, 227, 64, 61,
+            233, 76, 47, 177, 2, 137, 230, 41, 96, 117, 232, 114, 129, 38, 224, 45, 132, 40, 40,
+            122, 98, 248, 230, 78, 2, 51, 55, 158, 226, 213, 226, 98, 186, 18, 11, 167, 190, 84,
+            24, 189, 68, 164, 87, 168, 86, 90, 0, 10, 43, 38, 70, 56, 166, 29, 176, 114, 78, 50,
+            10, 208, 118, 216, 250, 32, 208, 108, 133, 204, 74, 16, 0, 85, 222, 91, 222, 218, 188,
+            111, 189, 3, 134, 17, 103, 103, 148, 145, 247, 100, 67, 44, 113, 55, 228, 16, 53, 231,
+            169, 175, 210, 188, 24, 41, 165, 251, 130, 201, 253, 79, 199, 115, 92, 213, 211, 231,
+            0, 9, 234, 66, 14, 40, 199, 206, 146, 149, 119, 131, 114, 25, 62, 99, 9, 200, 13, 21,
+            30, 130, 228, 119, 160, 77, 85, 59, 176, 215, 52, 165, 51, 116, 4, 115, 1, 192, 97, 37,
+            99, 144, 3, 193, 40, 132, 169, 188, 190, 94, 220, 85, 72, 161, 143, 183, 51, 118, 136,
+            208, 43, 108, 136, 103, 126, 64, 14, 169, 33, 246, 223, 176, 80, 74, 137, 135, 204,
+            129, 120, 112, 105, 26, 70, 194, 178, 123, 32, 126, 88, 171, 95, 250, 112, 106, 230,
+            182, 210, 133, 134, 83, 236, 28, 77, 59, 186, 229, 67, 58, 174, 65, 1, 112, 47, 235,
+            128, 35, 191, 103, 130, 88, 74, 142, 158, 149, 53, 68, 77, 125, 134, 88, 146, 97, 82,
+            186, 34, 138, 196, 94, 78, 7, 192, 151, 74, 44, 54, 156, 113, 152, 105, 44, 125, 188,
+            70, 165, 2, 107, 168, 177, 39, 160, 120, 0, 238, 226, 88, 140, 153, 241, 112, 61, 237,
+            241, 3, 189, 189, 180, 25, 0, 165, 124, 200, 65, 245, 232, 10, 95, 130, 96, 111, 93,
+            38, 17, 72, 225, 60, 9, 69, 172, 250, 113, 42, 104, 106, 153, 233, 236, 69, 184, 13,
+            18, 51, 172, 81, 159, 243, 53, 184, 237, 136, 116, 160, 109, 142, 199, 62, 252, 46,
+            149, 179, 0, 222, 108, 229, 195, 160, 150, 216, 221, 75, 118, 252, 44, 247, 159, 190,
+            237, 15, 15, 121, 180, 99, 64, 103, 192, 172, 24, 3, 163, 157, 211, 200, 195, 152, 32,
+            158, 16, 224, 139, 126, 21, 0, 214, 93, 19, 71, 133, 148, 77, 91, 198, 212, 102, 240,
+            8, 16, 94, 59, 133, 5, 200, 109, 171, 0, 72, 120, 159, 12, 23, 179, 52, 167, 63, 60,
+            100, 129, 121, 252, 227, 23, 74, 63, 137, 166, 224, 120, 109, 161, 177, 244, 2, 206,
+            149, 73, 252, 6, 153, 123, 61, 109, 152, 199, 50, 53, 113, 28, 212, 41, 130, 253, 227,
+            141, 203, 25, 213, 11, 250, 37, 253, 142, 79, 250, 234, 48, 49, 209, 1, 61, 88, 25,
+            171, 47, 218, 1, 217, 119, 43, 31, 156, 132, 138, 181, 134, 163, 244, 5, 21, 232, 138,
+            126, 94, 225, 167, 28, 160, 120, 231, 204, 145, 203, 239, 113, 63, 219, 194, 51, 215,
+            71, 4, 156, 129, 189, 83, 98, 29, 137, 135, 253, 41, 190, 44, 179, 114, 199, 110, 2,
+            205, 184, 175, 133, 174, 187, 142, 162, 244, 129, 36, 53, 32, 128, 255, 210, 36, 244,
+            216, 6, 29, 143, 196, 1, 33, 28, 188, 77, 28, 153, 31, 250, 9, 158, 119, 40, 168, 177,
+            216, 70, 98, 252, 168, 152, 35, 152, 83, 2, 163, 1, 105, 180, 126, 81, 148, 194, 143,
+            64, 195, 203, 209, 230, 28, 236, 84, 152, 73, 115, 255, 13, 86, 28, 107, 1, 53, 50, 99,
+            24, 250, 118, 215, 97, 186, 56, 51, 134, 134, 215, 207, 218, 191, 173, 33, 45, 76, 161,
+            120, 180, 179, 184, 96, 47, 92, 194, 45, 241, 132, 195, 48, 120, 147, 82, 129, 103, 0,
+            127, 28, 123, 2, 146, 100, 42, 128, 73, 7, 224, 192, 193, 59, 12, 199, 86, 46, 12, 199,
+            5, 241, 2, 252, 151, 235, 84, 169, 20, 249, 28, 236, 5, 23, 110, 104, 213, 176, 35,
+            118, 71, 3, 3, 248, 236, 102, 126, 72, 26, 124, 30, 85, 2, 1, 114, 231, 192, 85, 9,
+            123, 239, 80, 28, 15, 83, 9, 7, 192, 184, 208, 238, 94, 37, 195, 111, 244, 15, 204,
+            184, 130, 34, 35, 28, 110, 232, 21, 186, 193, 98, 186, 199, 132, 208, 50, 12, 125, 0,
+            199, 201, 0, 121, 241, 187, 125, 204, 113, 89, 228, 182, 27, 242, 186, 173, 122, 215,
+            33, 151, 88, 156, 198, 19, 221, 112, 28, 51, 159, 125, 135, 215, 161, 35, 195, 132, 87,
+            88, 6, 131, 130, 32, 189, 239, 2, 93, 73, 65, 121, 195, 50, 29, 195, 208, 179, 214, 13,
+            143, 137, 25, 152, 30, 110, 71, 145, 87, 87, 146, 230, 16, 39, 24, 220, 195, 242, 126,
+            166, 192, 236, 48, 115, 216, 183, 67, 216, 221, 26, 219, 21, 141, 158, 101, 176, 110,
+            153, 187, 11, 96, 10, 222, 110, 248, 211, 214, 243, 144, 93, 81, 51, 110, 98, 108, 26,
+            12, 157, 53, 192, 2, 129, 144, 72, 142, 53, 30, 56, 40, 127, 97, 108, 19, 11, 48, 95,
+            54, 46, 133, 6, 210, 42, 214, 239, 221, 124, 0, 15, 57, 128, 225, 110, 8, 154, 141, 44,
+            136, 208, 239, 58, 239, 33, 85, 16, 56, 58, 215, 228, 224, 212, 94, 229, 252, 140, 7,
+            140, 34, 45, 220, 103, 221, 112, 123, 121, 40, 39, 183, 86, 180, 65, 237, 240, 129, 53,
+            138, 211, 88, 254, 10, 102, 56, 236, 39, 193, 232, 28, 65, 96, 207, 116, 178, 3, 228,
+            12, 140, 147, 217, 176, 245, 24, 37, 172, 99, 113, 211, 26, 210, 74, 18, 144, 109, 226,
+            17, 70, 184, 182, 4, 175, 183, 58, 182, 94, 111, 25, 180, 78, 241, 233, 107, 162, 139,
+            32, 11, 147, 137, 237, 81, 244, 14, 247, 11, 162, 82, 18, 89, 131, 157, 106, 56, 160,
+            220, 161, 114, 26, 39, 219, 189, 253, 52, 214, 159, 241, 45, 62, 192, 72, 241, 60, 188,
+            27, 63, 224, 118, 32, 103, 215, 255, 224, 10, 224, 188, 248, 221, 2, 139, 64, 17, 48,
+            46, 137, 201, 92, 66, 28, 252, 160, 102, 250, 231, 67, 132, 131, 63, 224, 162, 244, 69,
+            169, 84, 67, 67, 248, 50, 131, 3, 81, 2, 141, 205, 226, 178, 54, 201, 224, 222, 38, 14,
+            14, 34, 120, 33, 27, 228, 117, 7, 51, 3, 215, 252, 229, 188, 135, 73, 98, 179, 248, 55,
+            25, 0, 118, 33, 36, 236, 150, 112, 187, 156, 158, 245, 197, 29, 72, 46, 19, 12, 32, 16,
+            5, 214, 163, 191, 112, 87, 27, 211, 206, 166, 0, 140, 237, 103, 202, 191, 81, 162, 24,
+            106, 0, 25, 182, 1, 222, 130, 28, 123, 211, 151, 208, 242, 193, 8, 96, 62, 7, 179, 69,
+            48, 8, 248, 75, 76, 146, 95, 164, 220, 141, 11, 157, 152, 26, 50, 184, 107, 1, 119,
+            205, 15, 83, 72, 174, 164, 60, 162, 152, 226, 63, 68, 58, 44, 22, 254, 17, 19, 122, 87,
+            58, 68, 100, 107, 225, 26, 36, 143, 93, 220, 250, 197, 246, 47, 182, 127, 177, 253,
+            139, 237, 95, 108, 255, 98, 251, 23, 219, 191, 216, 254, 197, 246, 47, 182, 127, 177,
+            253, 139, 237, 95, 108, 255, 98, 251, 23, 219, 191, 216, 254, 197, 246, 47, 182, 127,
+            177, 253, 139, 237, 95, 108, 255, 98, 251, 23, 219, 191, 216, 254, 197, 246, 47, 182,
+            127, 177, 253, 139, 237, 95, 108, 255, 98, 251, 23, 219, 191, 216, 254, 197, 246, 47,
+            182, 127, 177, 253, 139, 237, 95, 108, 255, 98, 251, 23, 219, 191, 216, 254, 197, 246,
+            47, 182, 127, 177, 253, 139, 237, 95, 108, 255, 98, 251, 63, 199, 246, 63, 140, 240,
+            55, 119, 147, 58, 0, 0,
+        ];
         let mut dec = GzDecoder::new(std::io::Cursor::new(gz.to_vec()));
         let mut out = Vec::new();
         dec.read_to_end(&mut out).unwrap();
@@ -7612,23 +9440,44 @@ mod tests {
 
     #[test]
     fn client_classes_from_real_report() {
-        assert_eq!(classify_client("SchildiChat Next/1.2.3-ex_4 (Google Pixel 8a; Android 15)"), "Matrix-Apps");
-        assert_eq!(classify_client("Element X/25.1.0 (iPhone SE (2nd generation); iOS 18.1; Scale/2.0)"), "Matrix-Apps");
-        assert_eq!(classify_client("Synapse/1.119.0"), "Matrix-Server (Föderation)");
-        assert_eq!(classify_client("Jetpack by WordPress.com"), "WordPress / Jetpack");
-        assert_eq!(classify_client("WordPress/6.7; https://example.org"), "WordPress / Jetpack");
+        assert_eq!(
+            classify_client("SchildiChat Next/1.2.3-ex_4 (Google Pixel 8a; Android 15)"),
+            "Matrix-Apps"
+        );
+        assert_eq!(
+            classify_client("Element X/25.1.0 (iPhone SE (2nd generation); iOS 18.1; Scale/2.0)"),
+            "Matrix-Apps"
+        );
+        assert_eq!(
+            classify_client("Synapse/1.119.0"),
+            "Matrix-Server (Föderation)"
+        );
+        assert_eq!(
+            classify_client("Jetpack by WordPress.com"),
+            "WordPress / Jetpack"
+        );
+        assert_eq!(
+            classify_client("WordPress/6.7; https://example.org"),
+            "WordPress / Jetpack"
+        );
         assert_eq!(classify_client("Go Web Pentest Tool"), "Scanner / Pentest");
         assert_eq!(classify_client("ktor-client"), "Apps (Mobil & Desktop)");
-        assert_eq!(classify_client("NetworkingExtension/8620.1.16 Network/4 iOS/18.1"), "Apple Sync (iOS/macOS)");
+        assert_eq!(
+            classify_client("NetworkingExtension/8620.1.16 Network/4 iOS/18.1"),
+            "Apple Sync (iOS/macOS)"
+        );
         assert_eq!(classify_client("node"), "Skripte / Tools");
-        assert_eq!(classify_client("Mozilla/5.0 (X11; Linux) Firefox/130"), "Browser");
+        assert_eq!(
+            classify_client("Mozilla/5.0 (X11; Linux) Firefox/130"),
+            "Browser"
+        );
         assert_eq!(classify_client("völlig-unbekannt/1.0"), "Sonstige");
     }
 
-
     #[test]
     fn sensitive_outputs_are_owner_only_and_atomic() {
-        let dir = std::env::temp_dir().join(format!("caddy-analyzer-private-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("caddy-analyzer-private-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("sensitive.json");
         let path_s = path.to_string_lossy().to_string();
@@ -7646,7 +9495,9 @@ mod tests {
         assert!(!is_scan_req("/xmlrpc.php", "Jetpack by WordPress.com"));
         assert!(is_scan_req("/xmlrpc.php", "python-requests/2.31"));
         assert!(is_scan_req("/.env", "Jetpack"));
-        assert_eq!(classify_client("GoogleAssociationService"), "Bots / Crawler");
+        assert_eq!(
+            classify_client("GoogleAssociationService"),
+            "Bots / Crawler"
+        );
     }
-
 }

@@ -4,8 +4,8 @@ use std::collections::VecDeque;
 use std::io::{self, Read};
 
 const LENS: [u16; 29] = [
-    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115,
-    131, 163, 195, 227, 258,
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
+    163, 195, 227, 258,
 ];
 const LEXT: [u8; 29] = [
     0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
@@ -15,17 +15,22 @@ const DISTS: [u16; 30] = [
     2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
 ];
 const DEXT: [u8; 30] = [
-    0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12,
-    13, 13,
+    0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13,
+    13,
 ];
-const CLEN_ORDER: [usize; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+const CLEN_ORDER: [usize; 19] = [
+    16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
+];
 
 fn gz_err(msg: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg.to_string())
 }
 
 fn gz_eof() -> io::Error {
-    io::Error::new(io::ErrorKind::UnexpectedEof, "gzip: unerwartetes Ende der Daten")
+    io::Error::new(
+        io::ErrorKind::UnexpectedEof,
+        "gzip: unerwartetes Ende der Daten",
+    )
 }
 
 struct Huff {
@@ -35,7 +40,10 @@ struct Huff {
 
 impl Huff {
     fn empty() -> Huff {
-        Huff { counts: [0; 16], symbols: Vec::new() }
+        Huff {
+            counts: [0; 16],
+            symbols: Vec::new(),
+        }
     }
 
     fn build(lengths: &[u8]) -> io::Result<Huff> {
@@ -99,7 +107,14 @@ struct BitIn<R> {
 
 impl<R: Read> BitIn<R> {
     fn new(inner: R) -> BitIn<R> {
-        BitIn { inner, buf: Vec::new(), pos: 0, bitbuf: 0, bitcnt: 0, eof: false }
+        BitIn {
+            inner,
+            buf: Vec::new(),
+            pos: 0,
+            bitbuf: 0,
+            bitcnt: 0,
+            eof: false,
+        }
     }
 
     fn fill(&mut self) -> io::Result<()> {
@@ -204,13 +219,13 @@ pub(crate) struct GzDecoder<R> {
     bi: BitIn<R>,
     st: GzSt,
     bfinal: bool,
-    block: bool,                  // gerade in einem Huffman-Block (Symbole folgen, kein Header)
+    block: bool, // gerade in einem Huffman-Block (Symbole folgen, kein Header)
     lit: Huff,
     dist: Huff,
     copy: Option<(usize, usize)>, // (verbleibende Länge, Distanz)
-    raw: Option<usize>,            // verbleibende Stored-Bytes
-    win: VecDeque<u8>,             // Sliding-Window: History fuer Rueckverweise, fest auf 32768 Bytes gedeckelt
-    out: VecDeque<u8>,             // Ausgabe-Puffer, von Read::read() entnommen (unabhaengig vom Fenster!)
+    raw: Option<usize>,           // verbleibende Stored-Bytes
+    win: VecDeque<u8>, // Sliding-Window: History fuer Rueckverweise, fest auf 32768 Bytes gedeckelt
+    out: VecDeque<u8>, // Ausgabe-Puffer, von Read::read() entnommen (unabhaengig vom Fenster!)
     crc: u32,
     crc_table: [u32; 256],
     isize_: u64,
@@ -222,7 +237,11 @@ impl<R: Read> GzDecoder<R> {
         for n in 0..256usize {
             let mut c = n as u32;
             for _ in 0..8 {
-                c = if c & 1 != 0 { 0xEDB88320 ^ (c >> 1) } else { c >> 1 };
+                c = if c & 1 != 0 {
+                    0xEDB88320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
             }
             table[n] = c;
         }
@@ -590,4 +609,3 @@ impl<R: Read> Read for GzDecoder<R> {
         }
     }
 }
-

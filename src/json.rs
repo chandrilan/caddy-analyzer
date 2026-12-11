@@ -314,18 +314,30 @@ impl<'a> JParser<'a> {
 
 /// Wie json_parse, liefert bei Fehler die Byte-Position des Abbruchs (fuer den Selbsttest).
 pub(crate) fn json_parse_diag(bytes: &[u8]) -> Result<(), usize> {
-    let mut p = JParser { b: bytes, i: 0, d: 0 };
+    let mut p = JParser {
+        b: bytes,
+        i: 0,
+        d: 0,
+    };
     match p.value() {
         Ok(_) => {
             p.ws();
-            if p.i == p.b.len() { Ok(()) } else { Err(p.i) }
+            if p.i == p.b.len() {
+                Ok(())
+            } else {
+                Err(p.i)
+            }
         }
         Err(_) => Err(p.i),
     }
 }
 
 pub(crate) fn json_parse(bytes: &[u8]) -> Result<Json, ()> {
-    let mut p = JParser { b: bytes, i: 0, d: 0 };
+    let mut p = JParser {
+        b: bytes,
+        i: 0,
+        d: 0,
+    };
     let v = p.value()?;
     p.ws();
     if p.i != p.b.len() {

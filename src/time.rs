@@ -29,7 +29,11 @@ pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
 }
 
 fn ts_parts(ts: f64) -> (i64, i64, i64, i64, i64, i64) {
-    let total = if ts.is_finite() && ts >= 0.0 { ts.floor() as i64 } else { 0 };
+    let total = if ts.is_finite() && ts >= 0.0 {
+        ts.floor() as i64
+    } else {
+        0
+    };
     let days = total.div_euclid(86400);
     let rem = total.rem_euclid(86400);
     let (y, mo, d) = civil_from_days(days);
@@ -169,4 +173,3 @@ pub(crate) fn parse_since(spec: &str) -> Result<(f64, String), String> {
     }
     Err(format!("unverständliche Zeitangabe '{}'", spec))
 }
-

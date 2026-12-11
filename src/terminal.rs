@@ -1,8 +1,8 @@
 //! Terminal input, rendering primitives, and reusable interactive widgets.
 //! Application-specific screens are composed by the analyzer entry point.
 use super::{
-    bg, bold, fg, rst, C_ACCENT, C_MUTED, C_OK, File, IsTerminal, Read, VecDeque, Write,
-    fs, io, Instant,
+    bg, bold, fg, fs, io, rst, File, Instant, IsTerminal, Read, VecDeque, Write, C_ACCENT, C_MUTED,
+    C_OK,
 };
 
 // ===========================================================================
@@ -63,7 +63,13 @@ impl Term {
         let mut o = io::stdout();
         let _ = o.write_all(b"\x1b[?1049h\x1b[?25l\x1b[2J");
         let _ = o.flush();
-        let mut t = Term { tty, saved, rows: 24, cols: 80, pending: VecDeque::new() };
+        let mut t = Term {
+            tty,
+            saved,
+            rows: 24,
+            cols: 80,
+            pending: VecDeque::new(),
+        };
         t.resize();
         Some(t)
     }
@@ -186,7 +192,15 @@ pub(super) fn parse_keys(b: &[u8]) -> Vec<Key> {
             i += 1;
         } else {
             // UTF-8-Zeichen
-            let len = if c < 0x80 { 1 } else if c >= 0xf0 { 4 } else if c >= 0xe0 { 3 } else { 2 };
+            let len = if c < 0x80 {
+                1
+            } else if c >= 0xf0 {
+                4
+            } else if c >= 0xe0 {
+                3
+            } else {
+                2
+            };
             let end = (i + len).min(b.len());
             if let Ok(s) = std::str::from_utf8(&b[i..end]) {
                 if let Some(ch) = s.chars().next() {
@@ -204,7 +218,11 @@ pub(super) fn char_w(c: char) -> usize {
     let u = c as u32;
     if u == 0x200d || u == 0xfe0f || (0x300..0x370).contains(&u) {
         0
-    } else if (0x1f300..=0x1faff).contains(&u) || (0x1100..=0x115f).contains(&u) || (0x2e80..=0xa4cf).contains(&u) || (0xff00..=0xff60).contains(&u) {
+    } else if (0x1f300..=0x1faff).contains(&u)
+        || (0x1100..=0x115f).contains(&u)
+        || (0x2e80..=0xa4cf).contains(&u)
+        || (0xff00..=0xff60).contains(&u)
+    {
         2
     } else {
         1
@@ -287,11 +305,46 @@ pub(super) fn center(s: &str, w: usize) -> String {
 
 // ---- Optik-Bausteine --------------------------------------------------------
 pub(super) const LOGO: [[&str; 6]; 5] = [
-    [" ██████╗ ", "██╔════╝ ", "██║      ", "██║      ", "╚██████╗ ", " ╚═════╝ "],
-    [" █████╗  ", "██╔══██╗ ", "███████║ ", "██╔══██║ ", "██║  ██║ ", "╚═╝  ╚═╝ "],
-    ["██████╗  ", "██╔══██╗ ", "██║  ██║ ", "██║  ██║ ", "██████╔╝ ", "╚═════╝  "],
-    ["██████╗  ", "██╔══██╗ ", "██║  ██║ ", "██║  ██║ ", "██████╔╝ ", "╚═════╝  "],
-    ["██╗   ██╗", "╚██╗ ██╔╝", " ╚████╔╝ ", "  ╚██╔╝  ", "   ██║   ", "   ╚═╝   "],
+    [
+        " ██████╗ ",
+        "██╔════╝ ",
+        "██║      ",
+        "██║      ",
+        "╚██████╗ ",
+        " ╚═════╝ ",
+    ],
+    [
+        " █████╗  ",
+        "██╔══██╗ ",
+        "███████║ ",
+        "██╔══██║ ",
+        "██║  ██║ ",
+        "╚═╝  ╚═╝ ",
+    ],
+    [
+        "██████╗  ",
+        "██╔══██╗ ",
+        "██║  ██║ ",
+        "██║  ██║ ",
+        "██████╔╝ ",
+        "╚═════╝  ",
+    ],
+    [
+        "██████╗  ",
+        "██╔══██╗ ",
+        "██║  ██║ ",
+        "██║  ██║ ",
+        "██████╔╝ ",
+        "╚═════╝  ",
+    ],
+    [
+        "██╗   ██╗",
+        "╚██╗ ██╔╝",
+        " ╚████╔╝ ",
+        "  ╚██╔╝  ",
+        "   ██║   ",
+        "   ╚═╝   ",
+    ],
 ];
 
 pub(super) const GRADIENT: [u32; 14] = [27, 33, 39, 38, 44, 45, 51, 50, 49, 48, 84, 83, 82, 118];
@@ -326,7 +379,15 @@ pub(super) fn logo_lines(phase: usize) -> Vec<String> {
 }
 
 pub(super) fn hint(key: &str, text: &str) -> String {
-    format!("{}{} {} {}{}{} ", bg(238), fg(255), key, rst(), fg(C_MUTED), text) + rst()
+    format!(
+        "{}{} {} {}{}{} ",
+        bg(238),
+        fg(255),
+        key,
+        rst(),
+        fg(C_MUTED),
+        text
+    ) + rst()
 }
 
 pub(super) fn spinner(tick: usize) -> &'static str {
@@ -335,13 +396,23 @@ pub(super) fn spinner(tick: usize) -> &'static str {
 }
 
 pub(super) fn toast_line(msg: &str, width: usize) -> String {
-    format!("{}{} {} {}", bg(22), fg(255), pad_right(msg, width.saturating_sub(2)), rst())
+    format!(
+        "{}{} {} {}",
+        bg(22),
+        fg(255),
+        pad_right(msg, width.saturating_sub(2)),
+        rst()
+    )
 }
 
 /// Rahmen um beliebige Zeilen (Panel). Breite = inner + 4.
 pub(super) fn panel(title: &str, body: &[String], inner: usize, color: u32) -> Vec<String> {
     let mut out = Vec::new();
-    let t = if title.is_empty() { String::new() } else { format!(" {} ", title) };
+    let t = if title.is_empty() {
+        String::new()
+    } else {
+        format!(" {} ", title)
+    };
     let tw = vis_width(&t);
     out.push(format!(
         "{}╭─{}{}{}╮{}",
@@ -352,7 +423,14 @@ pub(super) fn panel(title: &str, body: &[String], inner: usize, color: u32) -> V
         rst()
     ));
     for l in body {
-        out.push(format!("{}│{} {} {}│{}", fg(color), rst(), pad_right(l, inner), fg(color), rst()));
+        out.push(format!(
+            "{}│{} {} {}│{}",
+            fg(color),
+            rst(),
+            pad_right(l, inner),
+            fg(color),
+            rst()
+        ));
     }
     out.push(format!("{}╰{}╯{}", fg(color), "─".repeat(inner + 2), rst()));
     out
@@ -391,11 +469,21 @@ pub(super) struct Item {
 }
 
 pub(super) fn item(icon: &str, label: &str, desc: &str) -> Item {
-    Item { icon: icon.to_string(), label: label.to_string(), desc: desc.to_string() }
+    Item {
+        icon: icon.to_string(),
+        label: label.to_string(),
+        desc: desc.to_string(),
+    }
 }
 
 /// Liste mit Hervorhebung. Rückgabe: Index oder None bei Esc/q.
-pub(super) fn chooser(term: &mut Term, title: &str, subtitle: &str, items: &[Item], start: usize) -> Option<usize> {
+pub(super) fn chooser(
+    term: &mut Term,
+    title: &str,
+    subtitle: &str,
+    items: &[Item],
+    start: usize,
+) -> Option<usize> {
     let mut sel = start.min(items.len().saturating_sub(1));
     let mut tick = 0usize;
     loop {
@@ -403,11 +491,21 @@ pub(super) fn chooser(term: &mut Term, title: &str, subtitle: &str, items: &[Ite
         let w = term.cols;
         let mut lines: Vec<String> = Vec::new();
         lines.push(String::new());
-        lines.push(format!("  {}{}{}", bold(), gradient_text(title, tick / 3), rst()));
+        lines.push(format!(
+            "  {}{}{}",
+            bold(),
+            gradient_text(title, tick / 3),
+            rst()
+        ));
         if !subtitle.is_empty() {
             lines.push(format!("  {}{}{}", fg(C_MUTED), subtitle, rst()));
         }
-        lines.push(format!("  {}{}{}", fg(238), "─".repeat(w.saturating_sub(4)), rst()));
+        lines.push(format!(
+            "  {}{}{}",
+            fg(238),
+            "─".repeat(w.saturating_sub(4)),
+            rst()
+        ));
         lines.push(String::new());
         let avail = term.rows.saturating_sub(lines.len() + 3);
         let per = 2usize; // Zeilen je Eintrag (Titel + Beschreibung)
@@ -415,21 +513,58 @@ pub(super) fn chooser(term: &mut Term, title: &str, subtitle: &str, items: &[Ite
         let first = if sel >= visible { sel + 1 - visible } else { 0 };
         for (i, it) in items.iter().enumerate().skip(first).take(visible) {
             let on = i == sel;
-            let num = if i < 9 { format!("{}", i + 1) } else { " ".to_string() };
-            let mark = if on { format!("{}▌{}", fg(C_ACCENT), rst()) } else { " ".to_string() };
+            let num = if i < 9 {
+                format!("{}", i + 1)
+            } else {
+                " ".to_string()
+            };
+            let mark = if on {
+                format!("{}▌{}", fg(C_ACCENT), rst())
+            } else {
+                " ".to_string()
+            };
             let head = format!(" {} {}  {}  {}", num, it.icon, it.label, "");
             if on {
-                lines.push(format!(" {}{}{}{}{}", mark, bg(24), bold(), pad_right(&format!("{}{}", fg(255), head), w.saturating_sub(4)), rst()));
-                lines.push(format!(" {}{}{}{}", mark, bg(24), pad_right(&format!("{}     {}", fg(117), it.desc), w.saturating_sub(4)), rst()));
+                lines.push(format!(
+                    " {}{}{}{}{}",
+                    mark,
+                    bg(24),
+                    bold(),
+                    pad_right(&format!("{}{}", fg(255), head), w.saturating_sub(4)),
+                    rst()
+                ));
+                lines.push(format!(
+                    " {}{}{}{}",
+                    mark,
+                    bg(24),
+                    pad_right(&format!("{}     {}", fg(117), it.desc), w.saturating_sub(4)),
+                    rst()
+                ));
             } else {
-                lines.push(format!("  {}{}{}", fg(252), pad_right(&head, w.saturating_sub(4)), rst()));
-                lines.push(format!("  {}{}{}", fg(C_MUTED), pad_right(&format!("     {}", it.desc), w.saturating_sub(4)), rst()));
+                lines.push(format!(
+                    "  {}{}{}",
+                    fg(252),
+                    pad_right(&head, w.saturating_sub(4)),
+                    rst()
+                ));
+                lines.push(format!(
+                    "  {}{}{}",
+                    fg(C_MUTED),
+                    pad_right(&format!("     {}", it.desc), w.saturating_sub(4)),
+                    rst()
+                ));
             }
         }
         while lines.len() + 2 < term.rows {
             lines.push(String::new());
         }
-        lines.push(format!("  {}{}{}{}", hint("↑↓", "wählen"), hint("Enter", "öffnen"), hint("1-9", "Direktwahl"), hint("q", "zurück")));
+        lines.push(format!(
+            "  {}{}{}{}",
+            hint("↑↓", "wählen"),
+            hint("Enter", "öffnen"),
+            hint("1-9", "Direktwahl"),
+            hint("q", "zurück")
+        ));
         term.draw(&lines);
         tick += 1;
         match term.read_key() {
@@ -451,7 +586,13 @@ pub(super) fn chooser(term: &mut Term, title: &str, subtitle: &str, items: &[Ite
 }
 
 /// Mehrfachauswahl mit Leertaste. Rückgabe: gesetzte Häkchen oder None bei Abbruch.
-pub(super) fn checklist(term: &mut Term, title: &str, subtitle: &str, items: &[(String, String)], initial: &[bool]) -> Option<Vec<bool>> {
+pub(super) fn checklist(
+    term: &mut Term,
+    title: &str,
+    subtitle: &str,
+    items: &[(String, String)],
+    initial: &[bool],
+) -> Option<Vec<bool>> {
     let mut on: Vec<bool> = initial.to_vec();
     let mut sel = 0usize;
     loop {
@@ -461,24 +602,56 @@ pub(super) fn checklist(term: &mut Term, title: &str, subtitle: &str, items: &[(
         lines.push(String::new());
         lines.push(format!("  {}{}{}", bold(), gradient_text(title, 4), rst()));
         lines.push(format!("  {}{}{}", fg(C_MUTED), subtitle, rst()));
-        lines.push(format!("  {}{}{}", fg(238), "─".repeat(w.saturating_sub(4)), rst()));
+        lines.push(format!(
+            "  {}{}{}",
+            fg(238),
+            "─".repeat(w.saturating_sub(4)),
+            rst()
+        ));
         lines.push(String::new());
         for (i, (label, desc)) in items.iter().enumerate() {
-            let boxs = if on[i] { format!("{}[✔]{}", fg(C_OK), rst()) } else { format!("{}[ ]{}", fg(C_MUTED), rst()) };
+            let boxs = if on[i] {
+                format!("{}[✔]{}", fg(C_OK), rst())
+            } else {
+                format!("{}[ ]{}", fg(C_MUTED), rst())
+            };
             let cur = i == sel;
             let head = format!(" {} {}", boxs, label);
             if cur {
-                lines.push(format!(" {}▌{}{}{}", fg(C_ACCENT), bg(24), pad_right(&head, w.saturating_sub(4)), rst()));
-                lines.push(format!(" {}▌{}{}{}", fg(C_ACCENT), bg(24), pad_right(&format!("{}     {}", fg(117), desc), w.saturating_sub(4)), rst()));
+                lines.push(format!(
+                    " {}▌{}{}{}",
+                    fg(C_ACCENT),
+                    bg(24),
+                    pad_right(&head, w.saturating_sub(4)),
+                    rst()
+                ));
+                lines.push(format!(
+                    " {}▌{}{}{}",
+                    fg(C_ACCENT),
+                    bg(24),
+                    pad_right(&format!("{}     {}", fg(117), desc), w.saturating_sub(4)),
+                    rst()
+                ));
             } else {
                 lines.push(format!("  {}", pad_right(&head, w.saturating_sub(4))));
-                lines.push(format!("  {}{}{}", fg(C_MUTED), pad_right(&format!("     {}", desc), w.saturating_sub(4)), rst()));
+                lines.push(format!(
+                    "  {}{}{}",
+                    fg(C_MUTED),
+                    pad_right(&format!("     {}", desc), w.saturating_sub(4)),
+                    rst()
+                ));
             }
         }
         while lines.len() + 2 < term.rows {
             lines.push(String::new());
         }
-        lines.push(format!("  {}{}{}{}", hint("↑↓", "wählen"), hint("Leertaste", "an/aus"), hint("Enter", "weiter"), hint("q", "zurück")));
+        lines.push(format!(
+            "  {}{}{}{}",
+            hint("↑↓", "wählen"),
+            hint("Leertaste", "an/aus"),
+            hint("Enter", "weiter"),
+            hint("q", "zurück")
+        ));
         term.draw(&lines);
         match term.read_key() {
             Key::Up | Key::Char('k') => sel = if sel == 0 { items.len() - 1 } else { sel - 1 },
@@ -498,7 +671,13 @@ pub(super) fn message_box(term: &mut Term, title: &str, text: &[String]) {
         let mut body: Vec<String> = text.to_vec();
         body.push(String::new());
         body.push(format!("{}Beliebige Taste …{}", fg(C_MUTED), rst()));
-        let inner = body.iter().map(|l| vis_width(l)).max().unwrap_or(10).max(30).min(term.cols.saturating_sub(6));
+        let inner = body
+            .iter()
+            .map(|l| vis_width(l))
+            .max()
+            .unwrap_or(10)
+            .max(30)
+            .min(term.cols.saturating_sub(6));
         let pl = panel(title, &body, inner, C_ACCENT);
         let top = term.rows.saturating_sub(pl.len()) / 2;
         let mut lines: Vec<String> = vec![String::new(); top];
@@ -539,7 +718,11 @@ pub(super) fn run_tabs(
     let mut tabs = build(width);
     let mut cur = (*start_tab).min(tabs.len().saturating_sub(1));
     let mut scroll: Vec<usize> = vec![0; tabs.len()];
-    let mut toast: Option<(String, Instant)> = if toast_init.is_empty() { None } else { Some((toast_init.to_string(), Instant::now())) };
+    let mut toast: Option<(String, Instant)> = if toast_init.is_empty() {
+        None
+    } else {
+        Some((toast_init.to_string(), Instant::now()))
+    };
     let mut help = false;
     loop {
         if term.resize() {
@@ -566,14 +749,21 @@ pub(super) fn run_tabs(
             gradient_text(&left, 0),
             bg(17),
             fg(252),
-            pad_right(&format!(" {}", head), term.cols.saturating_sub(vis_width(&left)))
+            pad_right(
+                &format!(" {}", head),
+                term.cols.saturating_sub(vis_width(&left))
+            )
         );
         f.push(titlebar);
         // Tab-Leiste
         let mut strip = String::new();
         let compact = tabs.iter().map(|t| vis_width(&t.title) + 7).sum::<usize>() > term.cols;
         for (i, t) in tabs.iter().enumerate() {
-            let label = if compact && i != cur { format!(" {}{} ", i + 1, t.icon) } else { format!(" {} {} {} ", i + 1, t.icon, t.title) };
+            let label = if compact && i != cur {
+                format!(" {}{} ", i + 1, t.icon)
+            } else {
+                format!(" {} {} {} ", i + 1, t.icon, t.title)
+            };
             if i == cur {
                 strip.push_str(&format!("{}{}{}{}", bg(31), fg(255), bold(), label));
                 strip.push_str(rst());
@@ -585,8 +775,16 @@ pub(super) fn run_tabs(
         f.push(strip);
         f.push(format!("{}{}{}", fg(238), "─".repeat(term.cols), rst()));
         // Inhalt + Scrollbalken
-        let thumb_h = if total <= body_h { body_h } else { ((body_h * body_h) / total).max(1) };
-        let thumb_top = if max_scroll == 0 { 0 } else { scroll[cur] * (body_h - thumb_h) / max_scroll };
+        let thumb_h = if total <= body_h {
+            body_h
+        } else {
+            ((body_h * body_h) / total).max(1)
+        };
+        let thumb_top = if max_scroll == 0 {
+            0
+        } else {
+            scroll[cur] * (body_h - thumb_h) / max_scroll
+        };
         for r in 0..body_h {
             let idx = scroll[cur] + r;
             let content = tabs[cur].lines.get(idx).cloned().unwrap_or_default();
@@ -597,12 +795,37 @@ pub(super) fn run_tabs(
             } else {
                 format!("{}│{}", fg(237), rst())
             };
-            f.push(format!("{}{}", pad_right(&format!(" {}", content), term.cols.saturating_sub(1)), sb));
+            f.push(format!(
+                "{}{}",
+                pad_right(&format!(" {}", content), term.cols.saturating_sub(1)),
+                sb
+            ));
         }
         // Fuß
-        let pct = if max_scroll == 0 { 100 } else { scroll[cur] * 100 / max_scroll };
-        let pos = format!("{}{} {}–{} / {}  {:>3}% {}", fg(C_MUTED), rst(), (scroll[cur] + 1).min(total.max(1)), (scroll[cur] + body_h).min(total), total, pct, rst());
-        let keys = format!("{}{}{}{}{}{}", hint("←→", "Tabs"), hint("↑↓ PgUp/PgDn", "blättern"), hint("e", "HTML"), hint("s", "Auswahl"), hint("?", "Hilfe"), hint("q", "zurück"));
+        let pct = if max_scroll == 0 {
+            100
+        } else {
+            scroll[cur] * 100 / max_scroll
+        };
+        let pos = format!(
+            "{}{} {}–{} / {}  {:>3}% {}",
+            fg(C_MUTED),
+            rst(),
+            (scroll[cur] + 1).min(total.max(1)),
+            (scroll[cur] + body_h).min(total),
+            total,
+            pct,
+            rst()
+        );
+        let keys = format!(
+            "{}{}{}{}{}{}",
+            hint("←→", "Tabs"),
+            hint("↑↓ PgUp/PgDn", "blättern"),
+            hint("e", "HTML"),
+            hint("s", "Auswahl"),
+            hint("?", "Hilfe"),
+            hint("q", "zurück")
+        );
         let foot = if let Some((m, t0)) = &toast {
             if t0.elapsed().as_secs() < 6 {
                 toast_line(m, term.cols)
@@ -627,14 +850,42 @@ pub(super) fn run_tabs(
         if help {
             let rows = vec![
                 format!("{}←  →  Tab / Shift+Tab{}   Tabs wechseln", bold(), rst()),
-                format!("{}1 … 9{}                    Tab direkt öffnen", bold(), rst()),
-                format!("{}↑ ↓  j k{}                 zeilenweise scrollen", bold(), rst()),
-                format!("{}PgUp PgDn  Leertaste{}     seitenweise scrollen", bold(), rst()),
+                format!(
+                    "{}1 … 9{}                    Tab direkt öffnen",
+                    bold(),
+                    rst()
+                ),
+                format!(
+                    "{}↑ ↓  j k{}                 zeilenweise scrollen",
+                    bold(),
+                    rst()
+                ),
+                format!(
+                    "{}PgUp PgDn  Leertaste{}     seitenweise scrollen",
+                    bold(),
+                    rst()
+                ),
                 format!("{}g  G  Home End{}           Anfang / Ende", bold(), rst()),
-                format!("{}e{}                        HTML-Report speichern", bold(), rst()),
-                format!("{}s{}                        Zeitraum/Dienst neu wählen", bold(), rst()),
-                format!("{}r{}                        Daten neu einlesen", bold(), rst()),
-                format!("{}q  Esc{}                   zurück zum Menü", bold(), rst()),
+                format!(
+                    "{}e{}                        HTML-Report speichern",
+                    bold(),
+                    rst()
+                ),
+                format!(
+                    "{}s{}                        Zeitraum/Dienst neu wählen",
+                    bold(),
+                    rst()
+                ),
+                format!(
+                    "{}r{}                        Daten neu einlesen",
+                    bold(),
+                    rst()
+                ),
+                format!(
+                    "{}q  Esc{}                   zurück zum Menü",
+                    bold(),
+                    rst()
+                ),
             ];
             let pl = panel("Tastenkürzel", &rows, 50, C_ACCENT);
             let top = term.rows.saturating_sub(pl.len()) / 2;
@@ -656,7 +907,9 @@ pub(super) fn run_tabs(
         }
         match k {
             Key::Right | Key::Tab | Key::Char('l') => cur = (cur + 1) % tabs.len(),
-            Key::Left | Key::BackTab | Key::Char('h') => cur = if cur == 0 { tabs.len() - 1 } else { cur - 1 },
+            Key::Left | Key::BackTab | Key::Char('h') => {
+                cur = if cur == 0 { tabs.len() - 1 } else { cur - 1 }
+            }
             Key::Char(c) if c.is_ascii_digit() && c != '0' => {
                 let n = c as usize - '1' as usize;
                 if n < tabs.len() {
@@ -665,15 +918,29 @@ pub(super) fn run_tabs(
             }
             Key::Down | Key::Char('j') => scroll[cur] = (scroll[cur] + 1).min(max_scroll),
             Key::Up | Key::Char('k') => scroll[cur] = scroll[cur].saturating_sub(1),
-            Key::PgDn | Key::Char(' ') => scroll[cur] = (scroll[cur] + body_h.saturating_sub(1)).min(max_scroll),
+            Key::PgDn | Key::Char(' ') => {
+                scroll[cur] = (scroll[cur] + body_h.saturating_sub(1)).min(max_scroll)
+            }
             Key::PgUp => scroll[cur] = scroll[cur].saturating_sub(body_h.saturating_sub(1)),
             Key::Home | Key::Char('g') => scroll[cur] = 0,
             Key::End | Key::Char('G') => scroll[cur] = max_scroll,
-            Key::Char('e') => { *start_tab = cur; return TabsExit::Export; }
-            Key::Char('s') => { *start_tab = cur; return TabsExit::Rescope; }
-            Key::Char('r') => { *start_tab = cur; return TabsExit::Reload; }
+            Key::Char('e') => {
+                *start_tab = cur;
+                return TabsExit::Export;
+            }
+            Key::Char('s') => {
+                *start_tab = cur;
+                return TabsExit::Rescope;
+            }
+            Key::Char('r') => {
+                *start_tab = cur;
+                return TabsExit::Reload;
+            }
             Key::Char('?') => help = true,
-            Key::Esc | Key::Char('q') | Key::Quit => { *start_tab = cur; return TabsExit::Back; }
+            Key::Esc | Key::Char('q') | Key::Quit => {
+                *start_tab = cur;
+                return TabsExit::Back;
+            }
             _ => {}
         }
         // Toast nur im Fuß; Zeitablauf prüft die Anzeige selbst
