@@ -99,6 +99,7 @@ The executable entry point remains `caddy-analyzer.rs` to preserve the direct-`r
 
 - `src/json.rs` — bounded JSON parser and JSON value representation.
 - `src/time.rs` — UTC timestamp parsing, conversion, and formatting.
+- `src/gzip.rs` — streaming gzip/DEFLATE decoder with CRC32 and concatenated-member support.
 
 The main file currently owns the application pipeline, Caddy record model, gzip/DEFLATE implementation, aggregation, forensic analysis, exports, CLI, and terminal UI. These areas are deliberately kept together until they can be separated behind stable data interfaces and tested independently; splitting tightly coupled internals mechanically would make the program harder to maintain rather than easier.
 
