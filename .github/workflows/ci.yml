@@ -31,7 +31,8 @@ jobs:
         run: cargo fmt --all
       - name: Resolve dependencies and lockfile
         run: cargo generate-lockfile
-      - name: Commit formatting
+      - name: Commit formatting and lockfile
+        if: runner.os == 'Linux'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
