@@ -25,7 +25,7 @@ cargo build --locked --release
 cargo test --locked
 ```
 
-The executable is `target/release/caddy-analyze`.
+The executable is `target/release/caddy-analyze`. Use `caddy-analyze --version` to print its version and `caddy-analyze --help` for all options.
 
 For a standalone build without Cargo:
 
