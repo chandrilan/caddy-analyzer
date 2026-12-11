@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 //! Terminal input, rendering primitives, and reusable interactive widgets.
 //! Application-specific screens are composed by the analyzer entry point.
 use super::{
