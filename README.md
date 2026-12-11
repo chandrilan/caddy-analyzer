@@ -74,6 +74,19 @@ CADDY_LOG_DIRS=/var/log/caddy ./target/release/caddy-analyze --mode 3
 ./target/release/caddy-analyze --mode 3 --dirs /var/log/caddy:/srv/caddy/logs
 ```
 
+## Releases und Downloads
+
+Ein Push eines Versions-Tags im Format `v*` startet automatisch den Release-Workflow:
+
+```sh
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+GitHub Actions prüft Formatierung, baut das Projekt, führt Tests und Clippy aus und erstellt anschließend Release-Archive für die verfügbaren Linux- und macOS-Runner. Der veröffentlichte GitHub Release enthält die ausführbare Datei `caddy-analyze`, Lizenz und README im jeweiligen Archiv, SHA-256-Prüfsummen sowie eine SPDX-JSON-SBOM (Software Bill of Materials). Schlägt eine Qualitätsprüfung oder ein Build fehl, wird kein Release veröffentlicht.
+
+Die fertigen Downloads stehen unter [GitHub Releases](https://github.com/F-logging2030/caddy-analyzer/releases). Die tatsächliche CPU-Architektur eines Builds ist im Asset-Namen angegeben.
+
 ## Dokumentation
 
 | Thema | Dokument |
