@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: rust-ci-${{ github.workflow }}-${{ github.ref }}
@@ -27,20 +27,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Format Rust sources
-        run: cargo fmt --all
-      - name: Resolve dependencies and lockfile
-        run: cargo generate-lockfile
-      - name: Commit formatting and lockfile
-        if: runner.os == 'Linux'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -u
-          if ! git diff --cached --quiet; then
-            git commit -m "style: format Rust sources"
-            git push
-          fi
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Build
