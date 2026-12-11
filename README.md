@@ -1,14 +1,14 @@
 # Caddy Analyzer
 
-A Rust application for analyzing Caddy JSON access logs and rotated `.log.gz` archives. It combines a terminal dashboard, a script-friendly CLI, forensic heuristics, live following, and offline HTML/CSV/JSONL exports.
+A Rust application for analyzing Caddy JSON logs and rotated `.log.gz` archives. It combines a terminal dashboard, a script-friendly CLI, forensic heuristics, live following, and offline HTML/CSV/JSONL exports.
 
 ## v1.0 · Zielbild
 
-Caddy Analyzer is an operator-focused tool for investigating Caddy traffic and service behavior. The interactive Log Explorer opens the last 24 hours by default, combines all services or narrows to one, keeps successful and noisy access events visible, supports search and error filtering, and can follow current log files live. Select an entry to inspect its original JSON line.
+Caddy Analyzer is an operator-focused tool for investigating Caddy traffic and service behavior. The interactive Log Explorer opens the last 24 hours by default, combines all services or narrows to one, includes entries with and without HTTP requests, keeps successful and noisy access events visible, supports search and error filtering, and can follow current log files live. Select an entry to inspect its original JSON line. The viewer bounds its memory use and reports when older rows fall outside its buffer.
 
 ## Highlights
 
-- Reads Caddy JSON access logs and gzip streams, including concatenated gzip members. JSON parsing rejects malformed JSON and trailing data. JSON and DEFLATE handling use maintained ecosystem libraries.
+- Reads Caddy JSON access logs and operational events, plus gzip streams including concatenated gzip members. JSON parsing rejects malformed JSON and trailing data. JSON and DEFLATE handling use maintained ecosystem libraries.
 - Processes log sources concurrently and merges records by timestamp.
 - Interactive terminal cockpit plus non-interactive CLI modes.
 - Filters by time, service, status, path, user, IP, and user agent.
