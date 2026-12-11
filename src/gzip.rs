@@ -1,5 +1,6 @@
 //! Streaming gzip/DEFLATE decoder with CRC32 and concatenated-member support.
-//! Kept dependency-free and isolated from Caddy record parsing.
+//! Isolated from Caddy record parsing behind the standard Read interface.
+use std::collections::VecDeque;
 use std::io::{self, Read};
 
 const LENS: [u16; 29] = [
