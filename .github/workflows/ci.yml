@@ -25,6 +25,8 @@ jobs:
           components: rustfmt, clippy
       - name: Format Rust sources
         run: cargo fmt --all
+      - name: Resolve dependencies and lockfile
+        run: cargo generate-lockfile
       - name: Commit formatting
         run: |
           git config user.name "github-actions[bot]"
