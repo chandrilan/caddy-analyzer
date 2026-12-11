@@ -15,8 +15,12 @@ concurrency:
 
 jobs:
   quality:
-    name: Format, lint and test
-    runs-on: ubuntu-latest
+    name: Format, lint and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
