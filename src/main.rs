@@ -18,6 +18,7 @@
 //       2) Live-Stream (wie tail -F, mit Rotationserkennung)
 //       3) Nur Dashboard/Statistik
 //       4) Nur Zeilen (komplette Historie alt -> neu)
+//       5) Log-Explorer (24h, alle Dienste, Suche, Details, Live-Follow)
 //
 // Bauen:
 //   cargo build --release
