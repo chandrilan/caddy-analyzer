@@ -2464,7 +2464,7 @@ fn warn_file(path: &std::path::Path, msg: &dyn std::fmt::Display) {
 }
 
 fn spawn_worker(
-    tx: mpsc::Sender<Msg>,
+    tx: mpsc::SyncSender<Msg>,
     src: u16,
     files: Vec<PathBuf>,
     filter: Filter,
@@ -4017,7 +4017,7 @@ fn run_analysis(cfg: &RunCfg, sel: &Selection) {
 
     let mut streams: Vec<Stream> = Vec::with_capacity(sel.jobs.len());
     for (src, files) in &sel.jobs {
-        let (tx, rx) = mpsc::channel::<Msg>();
+        let (tx, rx) = mpsc::sync_channel::<Msg>(WORKER_CHANNEL_CAP);
         spawn_worker(
             tx,
             *src,
@@ -7798,6 +7798,7 @@ fn show_cli_help(term: &mut Term) {
 /// Hauptschleife des Cockpits. Rückgabe: false, wenn kein interaktives Terminal verfügbar ist.
 
 const LOG_EXPLORER_ROW_CAP: usize = 100_000;
+const WORKER_CHANNEL_CAP: usize = 512;
 
 fn pick_log_service(term: &mut Term, groups: &[Group]) -> Option<AppSel> {
     let apps = app_names(groups);
