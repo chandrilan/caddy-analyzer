@@ -1,6 +1,10 @@
-# Caddy Log Analyzer
+# Caddy Analyzer
 
 A Rust application for analyzing Caddy JSON access logs and rotated `.log.gz` archives. It combines a terminal dashboard, a script-friendly CLI, forensic heuristics, live following, and offline HTML/CSV/JSONL exports.
+
+## v1.0 · Zielbild
+
+Caddy Analyzer is an operator-focused tool for investigating Caddy traffic and service behavior. The interactive Log Explorer opens the last 24 hours by default, combines all services or narrows to one, keeps successful and noisy access events visible, supports search and error filtering, and can follow current log files live. Select an entry to inspect its original JSON line.
 
 ## Highlights
 
@@ -101,7 +105,7 @@ The executable entry point is `src/main.rs`. Independent subsystems live under `
 
 ## Releases
 
-Pushing a version tag (for example, `v6.3.0`) builds release binaries for Linux and macOS and publishes compressed archives with SHA-256 checksums in GitHub Releases.
+Pushing a version tag (for example, `v1.0.0`) builds release binaries for Linux and macOS and publishes compressed archives with SHA-256 checksums in GitHub Releases.
 
 ```sh
 git tag v6.3.0
