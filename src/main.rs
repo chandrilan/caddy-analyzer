@@ -1,4 +1,5 @@
 #!/usr/bin/env rust
+// SPDX-License-Identifier: GPL-3.0-only
 #![forbid(unsafe_code)]
 // ============================================================================
 // Caddy Analyzer v1.0.0 (Rust)
