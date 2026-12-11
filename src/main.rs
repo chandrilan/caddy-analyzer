@@ -56,7 +56,7 @@ use terminal::{
     stacked_bar, strip_ansi, Item, Key, Tab, TabsExit, Term,
 };
 
-const VERSION: &str = "6.3.0";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_DIRS: &str = "/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log";
 
 /// Create/truncate an output file with owner-only permissions (0600).
