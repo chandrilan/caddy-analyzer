@@ -5,9 +5,7 @@
 // Neufassung des Python-Skripts "Caddy Log Analyzer v4.1" in Rust.
 //
 // Eigenschaften:
-//   * Keine Abhängigkeiten, keine Cargo-Pakete - nur die Rust-Standard-
-//     bibliothek. Enthält einen eigenen JSON-Parser und einen eigenen
-//     GZip/DEFLATE-Dekompressor (streaming, CRC32-geprüft, Multi-Member).
+//   * Streaming-Analyse mit modularer JSON-, GZip/DEFLATE-, Zeit- und Terminal-Infrastruktur.
 //   * Deutlich schneller: Dateien werden pro Quelle in eigenen Threads
 //     geparst und zeitlich verschmolzen (k-Wege-Merge über Timestamps).
 //   * Zwei Bedienoberflächen:
@@ -20,8 +18,7 @@
 //       4) Nur Zeilen (komplette Historie alt -> neu)
 //
 // Bauen:
-//   rustc -O --edition 2021 -o caddy-analyze caddy-analyzer.rs
-//   (oder als Cargo-Projekt: src/main.rs + minimales Cargo.toml)
+//   cargo build --release
 //
 // Umgebungsvariablen (Kompatibilität zum Python-Skript):
 //   CADDY_LOG_DIRS      Log-Ordner, Trenner ':'  (Standard s. u.)
@@ -44,20 +41,20 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 
 #[path = "src/time.rs"]
 mod time;
-use time::{civil_from_days, days_from_civil, fmt_ts, fmt_ts_iso, now, parse_iso_ts, parse_since};
+use time::{fmt_ts, fmt_ts_iso, now, parse_iso_ts, parse_since};
+#[cfg(test)]
+use time::{civil_from_days, days_from_civil};
 #[path = "src/json.rs"]
 mod json;
-use json::{json_parse, Json};
-#[cfg(test)]
-use json::json_parse_diag;
+use json::{json_parse, json_parse_diag, Json};
 #[path = "src/gzip.rs"]
 mod gzip;
 use gzip::GzDecoder;
 #[path = "src/terminal.rs"]
 mod terminal;
 use terminal::{
-    ansi_trunc, center, checklist, chooser, hint, item, logo_lines, message_box, pad_right,
-    panel, parse_keys, run_tabs, spinner, stacked_bar, strip_ansi, vis_width, Item, Key, Tab,
+    center, checklist, chooser, hint, item, logo_lines, message_box, pad_right,
+    run_tabs, spinner, stacked_bar, strip_ansi, Item, Key, Tab,
     TabsExit, Term,
 };
 
