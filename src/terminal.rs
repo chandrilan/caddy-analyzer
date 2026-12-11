@@ -29,12 +29,8 @@ pub(super) enum Key {
 }
 
 pub(super) fn stty(args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new("stty")
-        .arg("-F")
-        .arg("/dev/tty")
-        .args(args)
-        .output()
-        .ok()?;
+    let out =
+        std::process::Command::new("stty").arg("-F").arg("/dev/tty").args(args).output().ok()?;
     if out.status.success() {
         Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
     } else {
@@ -63,13 +59,7 @@ impl Term {
         let mut o = io::stdout();
         let _ = o.write_all(b"\x1b[?1049h\x1b[?25l\x1b[2J");
         let _ = o.flush();
-        let mut t = Term {
-            tty,
-            saved,
-            rows: 24,
-            cols: 80,
-            pending: VecDeque::new(),
-        };
+        let mut t = Term { tty, saved, rows: 24, cols: 80, pending: VecDeque::new() };
         t.resize();
         Some(t)
     }
@@ -302,46 +292,11 @@ pub(super) fn center(s: &str, w: usize) -> String {
 
 // ---- Optik-Bausteine --------------------------------------------------------
 pub(super) const LOGO: [[&str; 6]; 5] = [
-    [
-        " ██████╗ ",
-        "██╔════╝ ",
-        "██║      ",
-        "██║      ",
-        "╚██████╗ ",
-        " ╚═════╝ ",
-    ],
-    [
-        " █████╗  ",
-        "██╔══██╗ ",
-        "███████║ ",
-        "██╔══██║ ",
-        "██║  ██║ ",
-        "╚═╝  ╚═╝ ",
-    ],
-    [
-        "██████╗  ",
-        "██╔══██╗ ",
-        "██║  ██║ ",
-        "██║  ██║ ",
-        "██████╔╝ ",
-        "╚═════╝  ",
-    ],
-    [
-        "██████╗  ",
-        "██╔══██╗ ",
-        "██║  ██║ ",
-        "██║  ██║ ",
-        "██████╔╝ ",
-        "╚═════╝  ",
-    ],
-    [
-        "██╗   ██╗",
-        "╚██╗ ██╔╝",
-        " ╚████╔╝ ",
-        "  ╚██╔╝  ",
-        "   ██║   ",
-        "   ╚═╝   ",
-    ],
+    [" ██████╗ ", "██╔════╝ ", "██║      ", "██║      ", "╚██████╗ ", " ╚═════╝ "],
+    [" █████╗  ", "██╔══██╗ ", "███████║ ", "██╔══██║ ", "██║  ██║ ", "╚═╝  ╚═╝ "],
+    ["██████╗  ", "██╔══██╗ ", "██║  ██║ ", "██║  ██║ ", "██████╔╝ ", "╚═════╝  "],
+    ["██████╗  ", "██╔══██╗ ", "██║  ██║ ", "██║  ██║ ", "██████╔╝ ", "╚═════╝  "],
+    ["██╗   ██╗", "╚██╗ ██╔╝", " ╚████╔╝ ", "  ╚██╔╝  ", "   ██║   ", "   ╚═╝   "],
 ];
 
 pub(super) const GRADIENT: [u32; 14] = [27, 33, 39, 38, 44, 45, 51, 50, 49, 48, 84, 83, 82, 118];
@@ -376,15 +331,7 @@ pub(super) fn logo_lines(phase: usize) -> Vec<String> {
 }
 
 pub(super) fn hint(key: &str, text: &str) -> String {
-    format!(
-        "{}{} {} {}{}{} ",
-        bg(238),
-        fg(255),
-        key,
-        rst(),
-        fg(C_MUTED),
-        text
-    ) + rst()
+    format!("{}{} {} {}{}{} ", bg(238), fg(255), key, rst(), fg(C_MUTED), text) + rst()
 }
 
 pub(super) fn spinner(tick: usize) -> &'static str {
@@ -393,23 +340,13 @@ pub(super) fn spinner(tick: usize) -> &'static str {
 }
 
 pub(super) fn toast_line(msg: &str, width: usize) -> String {
-    format!(
-        "{}{} {} {}",
-        bg(22),
-        fg(255),
-        pad_right(msg, width.saturating_sub(2)),
-        rst()
-    )
+    format!("{}{} {} {}", bg(22), fg(255), pad_right(msg, width.saturating_sub(2)), rst())
 }
 
 /// Rahmen um beliebige Zeilen (Panel). Breite = inner + 4.
 pub(super) fn panel(title: &str, body: &[String], inner: usize, color: u32) -> Vec<String> {
     let mut out = Vec::new();
-    let t = if title.is_empty() {
-        String::new()
-    } else {
-        format!(" {} ", title)
-    };
+    let t = if title.is_empty() { String::new() } else { format!(" {} ", title) };
     let tw = vis_width(&t);
     out.push(format!(
         "{}╭─{}{}{}╮{}",
@@ -466,11 +403,7 @@ pub(super) struct Item {
 }
 
 pub(super) fn item(icon: &str, label: &str, desc: &str) -> Item {
-    Item {
-        icon: icon.to_string(),
-        label: label.to_string(),
-        desc: desc.to_string(),
-    }
+    Item { icon: icon.to_string(), label: label.to_string(), desc: desc.to_string() }
 }
 
 /// Liste mit Hervorhebung. Rückgabe: Index oder None bei Esc/q.
@@ -488,21 +421,11 @@ pub(super) fn chooser(
         let w = term.cols;
         let mut lines: Vec<String> = Vec::new();
         lines.push(String::new());
-        lines.push(format!(
-            "  {}{}{}",
-            bold(),
-            gradient_text(title, tick / 3),
-            rst()
-        ));
+        lines.push(format!("  {}{}{}", bold(), gradient_text(title, tick / 3), rst()));
         if !subtitle.is_empty() {
             lines.push(format!("  {}{}{}", fg(C_MUTED), subtitle, rst()));
         }
-        lines.push(format!(
-            "  {}{}{}",
-            fg(238),
-            "─".repeat(w.saturating_sub(4)),
-            rst()
-        ));
+        lines.push(format!("  {}{}{}", fg(238), "─".repeat(w.saturating_sub(4)), rst()));
         lines.push(String::new());
         let avail = term.rows.saturating_sub(lines.len() + 3);
         let per = 2usize; // Zeilen je Eintrag (Titel + Beschreibung)
@@ -510,16 +433,8 @@ pub(super) fn chooser(
         let first = if sel >= visible { sel + 1 - visible } else { 0 };
         for (i, it) in items.iter().enumerate().skip(first).take(visible) {
             let on = i == sel;
-            let num = if i < 9 {
-                format!("{}", i + 1)
-            } else {
-                " ".to_string()
-            };
-            let mark = if on {
-                format!("{}▌{}", fg(C_ACCENT), rst())
-            } else {
-                " ".to_string()
-            };
+            let num = if i < 9 { format!("{}", i + 1) } else { " ".to_string() };
+            let mark = if on { format!("{}▌{}", fg(C_ACCENT), rst()) } else { " ".to_string() };
             let head = format!(" {} {}  {}  {}", num, it.icon, it.label, "");
             if on {
                 lines.push(format!(
@@ -599,12 +514,7 @@ pub(super) fn checklist(
         lines.push(String::new());
         lines.push(format!("  {}{}{}", bold(), gradient_text(title, 4), rst()));
         lines.push(format!("  {}{}{}", fg(C_MUTED), subtitle, rst()));
-        lines.push(format!(
-            "  {}{}{}",
-            fg(238),
-            "─".repeat(w.saturating_sub(4)),
-            rst()
-        ));
+        lines.push(format!("  {}{}{}", fg(238), "─".repeat(w.saturating_sub(4)), rst()));
         lines.push(String::new());
         for (i, (label, desc)) in items.iter().enumerate() {
             let boxs = if on[i] {
@@ -715,11 +625,8 @@ pub(super) fn run_tabs(
     let mut tabs = build(width);
     let mut cur = (*start_tab).min(tabs.len().saturating_sub(1));
     let mut scroll: Vec<usize> = vec![0; tabs.len()];
-    let mut toast: Option<(String, Instant)> = if toast_init.is_empty() {
-        None
-    } else {
-        Some((toast_init.to_string(), Instant::now()))
-    };
+    let mut toast: Option<(String, Instant)> =
+        if toast_init.is_empty() { None } else { Some((toast_init.to_string(), Instant::now())) };
     let mut help = false;
     loop {
         if term.resize() {
@@ -746,10 +653,7 @@ pub(super) fn run_tabs(
             gradient_text(&left, 0),
             bg(17),
             fg(252),
-            pad_right(
-                &format!(" {}", head),
-                term.cols.saturating_sub(vis_width(&left))
-            )
+            pad_right(&format!(" {}", head), term.cols.saturating_sub(vis_width(&left)))
         );
         f.push(titlebar);
         // Tab-Leiste
@@ -772,15 +676,9 @@ pub(super) fn run_tabs(
         f.push(strip);
         f.push(format!("{}{}{}", fg(238), "─".repeat(term.cols), rst()));
         // Inhalt + Scrollbalken
-        let thumb_h = if total <= body_h {
-            body_h
-        } else {
-            ((body_h * body_h) / total).max(1)
-        };
-        let thumb_top = scroll[cur]
-            .saturating_mul(body_h - thumb_h)
-            .checked_div(max_scroll)
-            .unwrap_or(0);
+        let thumb_h = if total <= body_h { body_h } else { ((body_h * body_h) / total).max(1) };
+        let thumb_top =
+            scroll[cur].saturating_mul(body_h - thumb_h).checked_div(max_scroll).unwrap_or(0);
         for r in 0..body_h {
             let idx = scroll[cur] + r;
             let content = tabs[cur].lines.get(idx).cloned().unwrap_or_default();
@@ -798,10 +696,7 @@ pub(super) fn run_tabs(
             ));
         }
         // Fuß
-        let pct = scroll[cur]
-            .saturating_mul(100)
-            .checked_div(max_scroll)
-            .unwrap_or(100);
+        let pct = scroll[cur].saturating_mul(100).checked_div(max_scroll).unwrap_or(100);
         let pos = format!(
             "{}{} {}–{} / {}  {:>3}% {}",
             fg(C_MUTED),
@@ -845,42 +740,14 @@ pub(super) fn run_tabs(
         if help {
             let rows = vec![
                 format!("{}←  →  Tab / Shift+Tab{}   Tabs wechseln", bold(), rst()),
-                format!(
-                    "{}1 … 9{}                    Tab direkt öffnen",
-                    bold(),
-                    rst()
-                ),
-                format!(
-                    "{}↑ ↓  j k{}                 zeilenweise scrollen",
-                    bold(),
-                    rst()
-                ),
-                format!(
-                    "{}PgUp PgDn  Leertaste{}     seitenweise scrollen",
-                    bold(),
-                    rst()
-                ),
+                format!("{}1 … 9{}                    Tab direkt öffnen", bold(), rst()),
+                format!("{}↑ ↓  j k{}                 zeilenweise scrollen", bold(), rst()),
+                format!("{}PgUp PgDn  Leertaste{}     seitenweise scrollen", bold(), rst()),
                 format!("{}g  G  Home End{}           Anfang / Ende", bold(), rst()),
-                format!(
-                    "{}e{}                        HTML-Report speichern",
-                    bold(),
-                    rst()
-                ),
-                format!(
-                    "{}s{}                        Zeitraum/Dienst neu wählen",
-                    bold(),
-                    rst()
-                ),
-                format!(
-                    "{}r{}                        Daten neu einlesen",
-                    bold(),
-                    rst()
-                ),
-                format!(
-                    "{}q  Esc{}                   zurück zum Menü",
-                    bold(),
-                    rst()
-                ),
+                format!("{}e{}                        HTML-Report speichern", bold(), rst()),
+                format!("{}s{}                        Zeitraum/Dienst neu wählen", bold(), rst()),
+                format!("{}r{}                        Daten neu einlesen", bold(), rst()),
+                format!("{}q  Esc{}                   zurück zum Menü", bold(), rst()),
             ];
             let pl = panel("Tastenkürzel", &rows, 50, C_ACCENT);
             let top = term.rows.saturating_sub(pl.len()) / 2;

@@ -51,15 +51,10 @@ fn from_value(value: serde_json::Value) -> Json {
         serde_json::Value::Bool(value) => Json::Bool(value),
         serde_json::Value::Number(value) => Json::Num(value.as_f64().unwrap_or(0.0)),
         serde_json::Value::String(value) => Json::Str(value),
-        serde_json::Value::Array(values) => {
-            Json::Arr(values.into_iter().map(from_value).collect())
+        serde_json::Value::Array(values) => Json::Arr(values.into_iter().map(from_value).collect()),
+        serde_json::Value::Object(values) => {
+            Json::Obj(values.into_iter().map(|(key, value)| (key, from_value(value))).collect())
         }
-        serde_json::Value::Object(values) => Json::Obj(
-            values
-                .into_iter()
-                .map(|(key, value)| (key, from_value(value)))
-                .collect(),
-        ),
     }
 }
 
@@ -85,9 +80,7 @@ pub(crate) fn json_parse_diag(bytes: &[u8]) -> Result<(), usize> {
 }
 
 pub(crate) fn json_parse(bytes: &[u8]) -> Result<Json, ()> {
-    serde_json::from_slice::<serde_json::Value>(bytes)
-        .map(from_value)
-        .map_err(|_| ())
+    serde_json::from_slice::<serde_json::Value>(bytes).map(from_value).map_err(|_| ())
 }
 
 #[cfg(test)]

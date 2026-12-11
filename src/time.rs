@@ -29,11 +29,7 @@ pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
 }
 
 fn ts_parts(ts: f64) -> (i64, i64, i64, i64, i64, i64) {
-    let total = if ts.is_finite() && ts >= 0.0 {
-        ts.floor() as i64
-    } else {
-        0
-    };
+    let total = if ts.is_finite() && ts >= 0.0 { ts.floor() as i64 } else { 0 };
     let days = total.div_euclid(86400);
     let rem = total.rem_euclid(86400);
     let (y, mo, d) = civil_from_days(days);
@@ -55,10 +51,7 @@ pub(crate) fn fmt_ts_iso(ts: f64) -> String {
 }
 
 pub(crate) fn now() -> f64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs_f64())
-        .unwrap_or(0.0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
 fn parse_num_bytes(b: &[u8], i: usize, n: usize) -> Option<(i64, usize)> {
