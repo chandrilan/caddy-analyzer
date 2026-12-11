@@ -1,157 +1,99 @@
 # Caddy Analyzer
 
-A Rust application for analyzing Caddy JSON logs and rotated `.log.gz` archives. It combines a terminal dashboard, a script-friendly CLI, forensic heuristics, live following, and offline HTML/CSV/JSONL exports.
+**Caddy-Logs analysieren. Dienste verstehen. Auffälligkeiten forensisch einordnen.**
 
-## v1.0 · Zielbild
+Caddy Analyzer ist ein lokales Rust-CLI mit interaktivem Terminal-Cockpit für strukturierte Caddy-v2-JSON-Logs. Es verarbeitet aktive `.log`-Dateien und rotierte `.log.gz`-Archive, führt mehrere Quellen zeitlich zusammen und bietet Dashboard, Log-Explorer, Live-Follow, Filter, Forensik sowie HTML-, CSV- und JSONL-Exporte.
 
-Caddy Analyzer is an operator-focused tool for investigating Caddy traffic and service behavior. The interactive Log Explorer opens the last 24 hours by default, combines all services or narrows to one, includes entries with and without HTTP requests, keeps successful and noisy access events visible, supports search and error filtering, and can follow current log files live. Select an entry to inspect its original JSON line. The viewer bounds its memory use and reports when older rows fall outside its buffer.
+> **Projektstatus:** Version 1.0.0 · Rust 2021 · MSRV 1.85 · Linux/Unix · GPL-3.0-only
 
-## Log Explorer
+## Was das Programm kann
 
-Run `caddy-analyze --logs` or select **Log-Explorer** in the cockpit. The default is the last 24 hours; choose all services or one service, then select 1 hour, 24 hours, 7 days, 30 days, or the full available history.
+- **Mehrere Dienste und Log-Verzeichnisse:** automatische Erkennung von `.log` und `.log.gz`; optionale Dienst-Auswahl.
+- **Caddy-JSON:** HTTP-Access-Records und – im Log-Explorer – operative Ereignisse ohne `request`-Objekt.
+- **Analyse:** Requests, Statuscodes, Methoden, Pfade, Clients, User-Agents, Datenvolumen, Laufzeiten, Zeitverläufe und Heatmaps.
+- **Forensik:** Scanner-Indikatoren, sensible Pfade mit erfolgreichen Antworten, Login-Fehlerserien mit anschließendem Erfolg und statistische Verkehrsanomalien.
+- **Bedrohungs-Gedächtnis:** persistente IP-Scores über mehrere Läufe und eine prüfbare Text-Blockliste.
+- **Interaktion:** Cockpit, Historienansicht, Live-Stream mit Rotationserkennung und dedizierter Log-Explorer.
+- **Automatisierung:** CLI-Modi, Zeit- und Inhaltsfilter, CSV-/JSON-Lines-Exporte, eigenständige HTML-Berichte und Selbsttest.
+- **Begrenzte Ressourcen:** begrenzte Worker-Kanäle, Zeilenlänge, Schlüsselanzahl, Log-Explorer-Zeilen und Rohdaten-Speicher.
 
-- `↑` / `↓`: move through entries; `PgUp` / `PgDn`: move by a page.
-- `/`: search method, path, IP, user, user agent, status, logger, or message.
-- `e`: show HTTP errors and warning/error-level operational events.
-- `Enter`: inspect the complete original JSON line; the detail view is independently scrollable.
-- `l`: start or pause live following of current log files.
-- `q`: return to the service/period selection.
+## Schnellstart
 
-The viewer retains up to 20,000 recent entries and up to 32 MiB of original JSON lines in memory. If the raw-detail budget fills, older rows remain visible but their original JSON detail may be discarded. If the row buffer fills, the interface reports how many older entries are outside the buffer. Malformed JSON and non-request operational events are counted separately.
+### Voraussetzungen
 
-## Highlights
+- Rust **1.85 oder neuer** und Cargo.
+- Linux/Unix; die Dateiverarbeitung nutzt Unix-Dateimetadaten. Für interaktive Ansichten wird ein echtes Terminal benötigt.
+- Caddy-Logs im strukturierten JSON-Format, eine JSON-Zeile pro Ereignis.
 
-- Reads Caddy JSON access logs and operational events, plus gzip streams including concatenated gzip members. JSON parsing rejects malformed JSON and trailing data. JSON and DEFLATE handling use maintained ecosystem libraries.
-- Processes log sources concurrently and merges records by timestamp.
-- Interactive terminal cockpit plus non-interactive CLI modes.
-- Filters by time, service, status, path, user, IP, and user agent.
-- Tracks suspicious IP activity across runs and can generate a firewall blocklist.
-- Produces offline HTML reports and CSV/JSON Lines exports.
-- Includes parser, decompressor, filtering, terminal, and forensic regression tests.
-- Uses established Rust crates where they improve correctness and maintainability; dependencies are kept deliberate and audited.
-
-## Requirements
-
-- Linux/Unix (terminal handling and file metadata use Unix APIs).
-- Rust 1.85 or newer.
-
-## Build and test
+### Bauen und prüfen
 
 ```sh
+git clone https://github.com/F-logging2030/caddy-analyzer.git
+cd caddy-analyzer
 cargo build --locked --release
 cargo test --locked
 ```
 
-The executable is `target/release/caddy-analyze`. Use `caddy-analyze --version` to print its version and `caddy-analyze --help` for all options.
+Das Programm liegt anschließend unter `target/release/caddy-analyze`.
 
-## Quick start
+### Erste Analyse
 
-Start the interactive cockpit:
+Standardmäßig sucht das Programm in:
+
+```text
+/opt/docker/caddy/log
+/opt/docker/caddy/not-cs-log
+```
 
 ```sh
+# Interaktives Cockpit (ohne Argumente in einem interaktiven Terminal)
 ./target/release/caddy-analyze
+
+# Dashboard der letzten 24 Stunden
+./target/release/caddy-analyze --mode 3 --since 24h
+
+# Dashboard der letzten sieben Tage für einen Dienst
+./target/release/caddy-analyze --mode 3 --since 7d --app nextcloud
+
+# Interaktiver Log-Explorer
+./target/release/caddy-analyze --logs
+
+# Live-Ausgabe der aktuellen Dateien
+./target/release/caddy-analyze --follow
+
+# HTML-Bericht und maschinenlesbare Exporte
+./target/release/caddy-analyze --mode 3 --since 7d \
+  --html report.html --export-csv requests.csv --export-json requests.jsonl
 ```
 
-Analyze the last seven days:
+Anderes Log-Verzeichnis:
 
 ```sh
-caddy-analyze --mode 3 --since 7d
+CADDY_LOG_DIRS=/var/log/caddy ./target/release/caddy-analyze --mode 3
+# oder explizit:
+./target/release/caddy-analyze --mode 3 --dirs /var/log/caddy:/srv/caddy/logs
 ```
 
-Open the interactive 24-hour Log Explorer (all services or one service, search, scroll, full JSON details, live follow):
+## Dokumentation
 
-```sh
-caddy-analyze --logs
-```
-
-Show recent errors in non-interactive mode:
-
-```sh
-caddy-analyze --mode 4 --status err --since 24h
-```
-
-Follow logs live:
-
-```sh
-caddy-analyze --follow
-```
-
-Use a custom log directory:
-
-```sh
-CADDY_LOG_DIRS=/var/log/caddy caddy-analyze --mode 3
-```
-
-Generate an offline report and machine-readable exports:
-
-```sh
-caddy-analyze --mode 3 --since 7d --html report.html \
-  --export-csv requests.csv --export-json requests.jsonl
-```
-
-Run the built-in self-test against the configured log directories:
-
-```sh
-caddy-analyze --selftest
-```
-
-Run `caddy-analyze --help` for the complete option reference.
-
-## Configuration
-
-| Setting | Purpose |
+| Thema | Dokument |
 | --- | --- |
-| `CADDY_LOG_DIRS` | Colon-separated list of log directories. |
-| `CADDY_ALL_ENTRIES` | Include non-access entries when set to a non-empty value. |
-| `CADDY_THREAT_DB` | Optional persistent IP-reputation database. |
-| `NO_COLOR` | Disable ANSI colors when set. |
-| `FORCE_COLOR` | Force ANSI colors when set (unless `NO_COLOR` is set). |
-| `COLUMNS` | Terminal width fallback. |
+| Systemdesign, Datenfluss, Module und Grenzen | [Architektur](docs/architecture.md) |
+| Cockpit, Log-Explorer und tägliche Bedienung | [Bedienung](docs/user-guide.md) |
+| Vollständige CLI-Optionen und Beispiele | [CLI-Referenz](docs/cli-reference.md) |
+| Build, Tests, CI und Beiträge | [Development](docs/development.md) |
+| Betrieb, Datenschutz und Forensik richtig interpretieren | [Betrieb & Sicherheit](docs/operations-security.md) |
+| Fehlerbilder und Diagnose | [Troubleshooting](docs/troubleshooting.md) |
 
-Default log directories: `/opt/docker/caddy/log:/opt/docker/caddy/not-cs-log`.
+## Wichtige Hinweise
 
-## Source layout
+- Zeitangaben und Zeitfilter werden als **UTC** interpretiert.
+- Standardfilter blenden rclone-User-Agents und HTTP 207 aus. Mit `--keep-rclone` und `--keep-207` werden sie wieder aufgenommen.
+- Der normale Analysepfad betrachtet standardmäßig Access-Logs. `--all-entries` bzw. `CADDY_ALL_ENTRIES` erweitert ihn. Der Log-Explorer schließt operative Nicht-Request-Ereignisse standardmäßig ein.
+- Forensische Treffer sind **Heuristiken, keine Beweise**. Insbesondere IP-Blocklisten vor dem Einsatz prüfen.
+- Logs und Exporte können IP-Adressen, Benutzernamen, Pfade und User-Agents enthalten. Ausgabe-Dateien werden auf Unix mit restriktiven Rechten angelegt; sichere Ablage bleibt Betreiberverantwortung.
+- Das Programm sendet keine Log-Inhalte an einen Remote-Dienst.
 
-The executable entry point is `src/main.rs`. Independent subsystems live under `src/`:
+## Lizenz
 
-- `src/json.rs` — strict JSON parsing through `serde_json`, adapted to the analyzer's compact value model.
-- `src/time.rs` — UTC timestamp parsing, conversion, and formatting.
-- `src/files.rs` — owner-only and atomic writes for sensitive reports and local state.
-- `src/gzip.rs` — streaming, checksum-validating multi-member gzip decoder through `flate2`.
-- `src/terminal.rs` — terminal input, rendering primitives, and reusable interactive widgets.
-
-`src/main.rs` composes the application pipeline, Caddy record model, aggregation, forensic analysis, exports, CLI, and screens. JSON, gzip, time, and terminal primitives are isolated behind small module interfaces. The remaining analysis pipeline is intentionally kept cohesive until its data contracts can be extracted without creating unnecessary indirection.
-
-## Releases
-
-Pushing a version tag (for example, `v1.0.0`) builds release binaries for Linux and macOS and publishes compressed archives with SHA-256 checksums in GitHub Releases.
-
-```sh
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-## Privacy and operational safety
-
-Log data can contain client IP addresses, request paths, usernames, hostnames, and user-agent strings. Treat input logs and generated exports as sensitive operational data.
-
-- Generated CSV, JSONL, HTML, threat-database, blocklist, and self-test report files are written with owner-only permissions where supported.
-- Threat databases and exports should still be stored on encrypted or otherwise access-controlled storage.
-- Review every generated blocklist before applying it to a firewall. Heuristic scores can include legitimate clients.
-- Do not commit real production logs, reports, threat databases, or blocklists to this repository.
-- The self-test report is designed to omit request-level identifiers, but inspect it before sharing.
-
-See [SECURITY.md](SECURITY.md) for reporting and handling guidance.
-
-## License
-
-Caddy Analyzer is distributed under **GNU GPL v3.0 only**. See [LICENSE](LICENSE) for the complete terms. The software is provided without warranty.
-
-## Development
-
-```sh
-cargo test --locked
-cargo build --locked --release
-```
-
-CI builds and tests on the declared minimum Rust version (1.85) and current stable Rust, on Linux and macOS. See [CONTRIBUTING.md](CONTRIBUTING.md) for the change workflow.
+GNU General Public License v3.0 only. Siehe [LICENSE](LICENSE).
