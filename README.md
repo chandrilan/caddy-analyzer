@@ -45,7 +45,13 @@ Analyze the last seven days:
 caddy-analyze --mode 3 --since 7d
 ```
 
-Show recent errors:
+Open the interactive 24-hour Log Explorer (all services or one service, search, scroll, full JSON details, live follow):
+
+```sh
+caddy-analyze --logs
+```
+
+Show recent errors in non-interactive mode:
 
 ```sh
 caddy-analyze --mode 4 --status err --since 24h
@@ -108,8 +114,8 @@ The executable entry point is `src/main.rs`. Independent subsystems live under `
 Pushing a version tag (for example, `v1.0.0`) builds release binaries for Linux and macOS and publishes compressed archives with SHA-256 checksums in GitHub Releases.
 
 ```sh
-git tag v6.3.0
-git push origin v6.3.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 ## Privacy and operational safety
