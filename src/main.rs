@@ -8136,15 +8136,22 @@ fn log_explorer(term: &mut Term, groups: &[Group], dirs: &[String]) {
             if dropped > 0 { format!(" · {} ältere Einträge wegen Speicherlimit nicht gehalten", fmt_int(dropped)) } else { String::new() },
             rst()
         ));
+        let filter_label = if errors_only {
+            "Filter: HTTP-Fehler ≥ 400"
+        } else {
+            "Filter: alle Statuscodes"
+        };
         lines.push(format!(
-            "{}{}{}{}",
+            "{}{}{} · JSON-Fehler {} · ohne Request {}{}",
             fg(C_MUTED),
-            if errors_only { "Filter: HTTP-Fehler ≥ 400" } else { "Filter: alle Statuscodes" },
+            filter_label,
             if query.is_empty() {
                 String::new()
             } else {
                 format!(" · Suche: {}", cut(&query, 50))
             },
+            fmt_int(audit.json),
+            fmt_int(audit.norequest),
             rst()
         ));
         lines.push(format!("{}{}", fg(C_MUTED), print_header()));
