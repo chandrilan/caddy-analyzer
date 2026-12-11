@@ -6,6 +6,19 @@ A Rust application for analyzing Caddy JSON logs and rotated `.log.gz` archives.
 
 Caddy Analyzer is an operator-focused tool for investigating Caddy traffic and service behavior. The interactive Log Explorer opens the last 24 hours by default, combines all services or narrows to one, includes entries with and without HTTP requests, keeps successful and noisy access events visible, supports search and error filtering, and can follow current log files live. Select an entry to inspect its original JSON line. The viewer bounds its memory use and reports when older rows fall outside its buffer.
 
+## Log Explorer
+
+Run `caddy-analyze --logs` or select **Log-Explorer** in the cockpit. The default is the last 24 hours; choose all services or one service, then select 1 hour, 24 hours, 7 days, 30 days, or the full available history.
+
+- `↑` / `↓`: move through entries; `PgUp` / `PgDn`: move by a page.
+- `/`: search method, path, IP, user, user agent, status, logger, or message.
+- `e`: show HTTP errors and warning/error-level operational events.
+- `Enter`: inspect the complete original JSON line; the detail view is independently scrollable.
+- `l`: start or pause live following of current log files.
+- `q`: return to the service/period selection.
+
+The viewer retains up to 20,000 recent entries and up to 32 MiB of original JSON lines in memory. If the row buffer fills, the interface reports how many older entries are outside the buffer. Very large individual lines may remain visible in the table without their raw detail payload. Malformed JSON and non-request operational events are counted separately.
+
 ## Highlights
 
 - Reads Caddy JSON access logs and operational events, plus gzip streams including concatenated gzip members. JSON parsing rejects malformed JSON and trailing data. JSON and DEFLATE handling use maintained ecosystem libraries.
