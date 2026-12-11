@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag to create (for example v1.0.1)"
+        required: true
+        type: string
+        default: "v1.0.1"
 
 permissions:
   contents: read
@@ -78,5 +85,7 @@ jobs:
           upload-release-assets: false
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag_name || github.ref_name }}
+          target_commitish: main
           files: dist/*
           generate_release_notes: true
