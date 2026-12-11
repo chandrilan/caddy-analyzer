@@ -7224,7 +7224,11 @@ fn home_screen(term: &mut Term, groups: &[Group], items: &[Item], start: usize) 
         let tip = TIPS[(tick / 60) % TIPS.len()];
         l.push(center(&format!("{}💡 {}{}", fg(C_MUTED), tip, rst()), w));
         l.push(center(
-            &format!("{}GPL-3.0-only · Keine Gewährleistung · Lizenztext: LICENSE{}", fg(C_MUTED), rst()),
+            &format!(
+                "{}GPL-3.0-only · Keine Gewährleistung · Lizenztext: LICENSE{}",
+                fg(C_MUTED),
+                rst()
+            ),
             w,
         ));
         l.push(String::new());
